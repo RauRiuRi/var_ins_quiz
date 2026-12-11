@@ -16,7 +16,7 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v1.0';
+  var VERSION_TAG = 'v1.1';
 
   /* ---------------------------------------------------------------- 도구 */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -303,8 +303,11 @@
     }
     if (b.k === 'tip' || b.k === 'trap') {
       var isTrap = b.k === 'trap';
+      var tipBody = Object.prototype.toString.call(b.x) === '[object Array]'
+        ? '<ul>' + b.x.map(function (x) { return '<li>' + rich(x) + '</li>'; }).join('') + '</ul>'
+        : rich(b.x);
       return '<div class="callout' + (isTrap ? ' trap' : '') + '"><span class="lb">' +
-        icon(isTrap ? 'alert' : 'check', 11) + esc(b.label || (isTrap ? '함정' : 'TIP')) + '</span>' + rich(b.x) + '</div>';
+        icon(isTrap ? 'alert' : 'check', 11) + esc(b.label || (isTrap ? '함정' : 'TIP')) + '</span>' + tipBody + '</div>';
     }
     return '';
   }
@@ -356,7 +359,7 @@
         '<button class="x" data-act="drop-session" aria-label="이어 풀기 삭제">' + icon('x', 16) + '</button></div>';
     }
 
-    var roundChips = '<div class="chips">' +
+    var roundChips = '<div class="chips wrap">' +
       chip('전체', roundCount(aid, 'all') + '문항', ui.round === 'all', 'round', 'all') +
       d.rounds.map(function (r) {
         return chip(r.name, roundCount(aid, r.id) + '문항', ui.round === r.id, 'round', r.id);
@@ -378,10 +381,15 @@
       '<span class="mi">' + icon('clock', 16) + '실전 모의고사</span><p>' + (EX.minutes || 60) + '분 · 제출 후 채점</p></button>' +
       '</div>';
 
+    var roundHint = (function () {
+      if (ui.round === 'all') return '세트 ' + d.rounds.length + '개 · ' + d.questions.length + '문항';
+      var r = d.rounds.filter(function (x) { return x.id === ui.round; })[0];
+      return r ? (r.name + (r.sub ? ' · ' + r.sub : '')) : (roundCount(aid, ui.round) + '문항');
+    })();
     var setup = '<div class="card setup" style="--ac:' + a.a1 + ';--ac2:' + a.a2 + '">' +
       '<h3>' + esc(a.name) + ' 문제집</h3>' +
-      '<p class="lead">회차와 파트를 고르고 풀이 모드를 선택하세요.</p>' +
-      '<div class="field"><div class="lb"><b>회차</b><span>회차별 40문항</span></div>' + roundChips + '</div>' +
+      '<p class="lead">세트(회차)와 파트를 고르고 풀이 모드를 선택하세요.</p>' +
+      '<div class="field"><div class="lb"><b>세트</b><span>' + esc(roundHint) + '</span></div>' + roundChips + '</div>' +
       '<div class="field"><div class="lb"><b>파트별</b><span>선택한 회차에 연동</span></div>' + areaChips + '</div>' +
       '<div class="field"><div class="lb"><b>풀이 모드</b><span></span></div>' + modes + '</div>' +
       '<div class="startbar"><button class="btn accent block" data-act="start"' + (startN ? '' : ' disabled') + '>' +
@@ -718,7 +726,7 @@
       if (exArea !== 'all' && q.area !== exArea) return false;
       return true;
     });
-    var chips = '<div class="chips" style="margin-bottom:10px">' +
+    var chips = '<div class="chips wrap" style="margin-bottom:10px">' +
       chip('전체', d.questions.length + '문항', exRound === 'all', 'ex-round', 'all') +
       d.rounds.map(function (r) {
         var n = d.questions.filter(function (q) { return q.round === r.id; }).length;

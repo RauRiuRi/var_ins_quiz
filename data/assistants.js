@@ -1,7 +1,7 @@
 /* AI 비서 탭 정의 — 순서·이름·색. 자료는 data/{id}.js 에 있다. */
 window.VAR_INS_ASSISTANTS = [
   { "id": "pickle", "name": "피클", "initial": "피", "a1": "#2E9E5B", "a2": "#6BCB8F", "role": "요약·문제·해설" },
-  { "id": "buyi",   "name": "부이", "initial": "부", "a1": "#EF7F2C", "a2": "#F7B267", "role": "자료 대기" },
+  { "id": "buyi",   "name": "부이", "initial": "부", "a1": "#EF7F2C", "a2": "#F7B267", "role": "요약·문제·해설" },
   { "id": "click",  "name": "클릭", "initial": "클", "a1": "#2F6FEB", "a2": "#6BA1F5", "role": "자료 대기" },
   { "id": "muse",   "name": "뮤즈", "initial": "뮤", "a1": "#7C5CF0", "a2": "#A88CF6", "role": "자료 대기" },
   { "id": "hack",   "name": "하크", "initial": "하", "a1": "#0F766E", "a2": "#3FA79C", "role": "자료 대기" },

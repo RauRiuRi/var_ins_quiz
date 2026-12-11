@@ -533,6 +533,110 @@ def main():
             page.locator("[data-act=ex-round][data-val=s1]").click()
             page.wait_for_timeout(250)
 
+            print("\n[8m] Cue 탭 — 요약본")
+            page.locator("[data-act=tab][data-aid=cue]").click()
+            page.wait_for_timeout(300)
+            check("Cue 요약 장 6개", page.locator(".chap").count() == 6, page.locator(".chap").count())
+            check("Cue 헤더 160문항", "160문항" in page.locator(".hdr-t p").inner_text(),
+                  page.locator(".hdr-t p").inner_text())
+            check("Cue 탭 활성", "on" in (page.locator("[data-act=tab][data-aid=cue]").get_attribute("class") or ""))
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(250)
+            check("Cue 모두 펼치기", page.locator(".chap.open").count() == 6, page.locator(".chap.open").count())
+            ctxt = page.locator("#app").inner_text()
+            check("Cue 요약 내용(13일 계획·보증 약어·PBT/IBT)",
+                  all(w in ctxt for w in ["13일 합격 준비 계획", "GMAB", "GMDB", "GMWB", "GMSB",
+                                          "1,000좌당 1,000원", "PBT", "IBT", "32/40", "1억원"]))
+            check("Cue 요약 표 2개(구분 개념표·13일 스케줄표)",
+                  page.locator(".chap.open table").count() == 2,
+                  page.locator(".chap.open table").count())
+            sched_tb = page.locator(".chap").nth(2).locator("table").first
+            check("Cue 스케줄 표 14행(헤더+13일)", sched_tb.locator("tr").count() == 14,
+                  sched_tb.locator("tr").count())
+            check("Cue 스케줄 Day 1·Day 13 문구",
+                  "12/11 Day 1" in ctxt and "12/23 Day 13" in ctxt)
+            check("Cue 셀프 테스트 5문항", ctxt.count("Q1.") == 1 and "Q5." in ctxt)
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(150)
+
+            print("\n[8n] Cue 문제집 — 모의 2회 + 과목별 8회")
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(300)
+            cr = page.locator("[data-act=round]")
+            check("Cue 세트 칩 11개(10세트+전체)", cr.count() == 11, cr.count())
+            csets = [cr.nth(i).inner_text().replace("\n", " ").strip() for i in range(cr.count())]
+            check("Cue 세트 이름·순서",
+                  [x.split(" ")[0] for x in csets[:5]] == ["모의", "모의", "1장", "1장", "2장"]
+                  and csets[-1].startswith("전체"), csets[:6])
+            check("Cue 세트 8개 장별 이름",
+                  all(n in " | ".join(csets) for n in ["1장 1회", "1장 2회", "4장 1회", "4장 2회"]))
+            check("Cue 기본 모의 1회 40문항",
+                  "on" in (page.locator("[data-act=round][data-val=s1]").get_attribute("class") or "")
+                  and "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            check("Cue 모의 1회 파트 5개(전체+제1~4장)", page.locator("[data-act=area]").count() == 5,
+                  page.locator("[data-act=area]").count())
+            page.locator("[data-act=round][data-val=c3r2]").click()
+            page.wait_for_timeout(250)
+            check("Cue 3장 2회 10문항", "10문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            check("Cue 장별 파트 2개(전체+장)", page.locator("[data-act=area]").count() == 2,
+                  page.locator("[data-act=area]").count())
+            check("Cue 세트 힌트", "변액보험 상품·자산운용·약관" in page.locator(".field .lb").first.inner_text(),
+                  page.locator(".field .lb").first.inner_text())
+            page.locator("[data-act=round][data-val=all]").click()
+            page.wait_for_timeout(250)
+            check("Cue 전체 160문항", "160문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=round][data-val=c1r1]").click()
+            page.wait_for_timeout(200)
+
+            print("\n[8o] Cue 즉시 채점(4지선다)")
+            page.locator("[data-act=start]").click()
+            page.wait_for_selector(".qcard")
+            check("Cue 4지선다 4보기", page.locator(".opt").count() == 4, page.locator(".opt").count())
+            check("Cue 진행 10", "/ 10" in page.locator(".qt span").inner_text(),
+                  page.locator(".qt span").inner_text())
+            check("Cue 파트 배지", "제1장" in page.locator(".qmeta").inner_text(),
+                  page.locator(".qmeta").inner_text())
+            page.locator(".opt").first.click()
+            page.wait_for_timeout(250)
+            check("Cue 즉시 피드백", page.locator(".fback").count() == 1)
+            check("Cue 해설·교재 근거 표시",
+                  "교재 근거" in page.locator(".fback .fb").inner_text(),
+                  page.locator(".fback .fb").inner_text()[:50])
+            page.locator("[data-act=quiz-close]").click()
+            page.wait_for_timeout(300)
+
+            print("\n[8p] Cue 해설집")
+            page.locator("[data-act=sub][data-sub=explain]").click()
+            page.wait_for_timeout(350)
+            cxr = page.locator("[data-act=ex-round]")
+            check("Cue 해설 세트 칩 11개", cxr.count() == 11, cxr.count())
+            check("Cue 해설 기본 모의 1회 40문항",
+                  "on" in (page.locator("[data-act=ex-round][data-val=s1]").get_attribute("class") or "")
+                  and page.locator(".ex").count() == 40, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=c1r1]").click()
+            page.wait_for_timeout(300)
+            check("Cue 1장 1회 해설 10문항", page.locator(".ex").count() == 10, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=all]").click()
+            page.wait_for_timeout(400)
+            check("Cue 해설 160문항", page.locator(".ex").count() == 160, page.locator(".ex").count())
+            page.locator("#exSearch").fill("예금자보호")
+            page.wait_for_timeout(300)
+            cshown = page.locator(".exlist .ex:visible").count()
+            check("Cue 해설 검색", 0 < cshown < 160, cshown)
+            page.locator("[data-act=ex-clear]").click()
+            page.wait_for_timeout(250)
+            page.locator("[data-act=ex-round][data-val=s2]").click()
+            page.wait_for_timeout(300)
+            page.locator(".ex").first.locator(".exh").click()
+            page.wait_for_timeout(200)
+            check("Cue 해설 펼침", page.locator(".ex").first.locator(".expbox").is_visible())
+            check("Cue 해설 정답 표시", "정답" in page.locator(".ex").first.locator(".ansline").inner_text())
+            page.locator("[data-act=ex-round][data-val=s1]").click()
+            page.wait_for_timeout(250)
+
             print("\n[9] AI 새 40문항 (Gemini 모킹)")
             page.locator("[data-act=tab][data-aid=pickle]").click()
             page.wait_for_timeout(200)

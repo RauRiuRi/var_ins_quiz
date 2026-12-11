@@ -581,6 +581,7 @@
     }, 1000);
   }
   function recordAnswer(q, choice) {
+    if (SESS && SESS.source === 'ai') return;   /* AI 세트는 매번 새 문제라 기록을 남기지 않음 */
     var p = P(SESS.aid);
     var ok = choice === q.ans;
     var prev = p.prog[q.id] || {};
@@ -814,7 +815,7 @@
         '<button class="btn ghost grow" data-act="sheet-close">닫기</button>' +
         '<button class="btn primary grow" data-act="ai-run">다시 시도</button></div>' +
         (AI40.got.length ? '<button class="btn soft block" style="margin-top:8px" data-act="ai-play">만든 ' + AI40.got.length + '문항으로 풀기</button>' : '') +
-        '<p class="note">API 키와 무료 사용량을 확인해 주세요. 키는 이 기기에만 저장돼요.</p>';
+        '<p class="note">잠시 뒤 다시 시도하면 새로 만들어요. 계속 안 되면 API 키와 무료 사용량을 확인해 주세요.</p>';
     }
     if (!aiKey()) {
       return head + '<p class="sub">Gemini API 키를 한 번만 넣으면, ' + esc(a.name) + ' 요약본을 읽고 <b>실제 시험과 같은 새 40문항</b>을 만들어 줘요. 예전 학습앱에 넣어 둔 키가 있으면 자동으로 잡혀요.</p>' +
@@ -913,21 +914,25 @@
     return String(v == null ? '' : v).replace(/\*\*/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function summaryText(d) {
-    var out = [];
+    var chunks = [];
     (d.summary || []).forEach(function (ch) {
-      out.push('## ' + plain(ch.title));
+      var parts = ['## ' + plain(ch.title)];
       (ch.sections || []).forEach(function (s) {
-        out.push('### ' + plain(s.t));
-        (s.blocks || []).forEach(function (b) {
-          if (b.k === 'ul') b.x.forEach(function (x) { out.push('- ' + plain(x)); });
-          else if (b.k === 'table') {
-            out.push((b.head || []).map(plain).join(' | '));
-            (b.rows || []).forEach(function (r) { out.push(r.map(plain).join(' | ')); });
-          } else out.push(plain((b.label ? '[' + b.label + '] ' : '') + b.x));
+        var b = ['### ' + plain(s.t)];
+        (s.blocks || []).forEach(function (x) {
+          if (x.k === 'ul') (x.x || []).forEach(function (t) { b.push('- ' + plain(t)); });
+          else if (x.k === 'table') {
+            b.push((x.head || []).map(plain).join(' | '));
+            (x.rows || []).forEach(function (r) { b.push(r.map(plain).join(' | ')); });
+          } else b.push(plain((x.label ? '[' + x.label + '] ' : '') + x.x));
         });
+        parts.push(b.join('\n'));
       });
+      chunks.push(parts.join('\n'));
     });
-    return out.join('\n').slice(0, 9000);
+    if (!chunks.length) return '';
+    var per = Math.floor(9000 / chunks.length);      /* 장마다 고르게 */
+    return chunks.map(function (c) { return c.slice(0, Math.max(1000, per)); }).join('\n\n').slice(0, 11000);
   }
   function aiPrompt(d, from, count) {
     var areas = areaList(d.id || '');
@@ -1056,7 +1061,10 @@
     var areas = areaList(aid);
     return gemini(aiBody(d, from, need), aiKey()).then(function (text) {
       var items = parseAi(text, areas, seen);
-      if (!items.length) throw new Error('AI가 쓸 만한 문항을 만들지 못했어요');
+      if (!items.length) {
+        if (attempt >= 3) throw new Error('AI가 쓸 만한 문항을 만들지 못했어요');
+        return aiLoop(aid, attempt + 1);   /* 검증에서 모두 걸러지면 한 번 더 요청 */
+      }
       AI40.got = AI40.got.concat(items);
       drawSheet();
       return aiLoop(aid, attempt + 1);

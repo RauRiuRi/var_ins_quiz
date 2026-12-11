@@ -438,6 +438,101 @@ def main():
             page.locator("[data-act=ex-round][data-val=s1]").click()
             page.wait_for_timeout(250)
 
+            print("\n[8i] 하크 탭 — 요약본")
+            page.locator("[data-act=tab][data-aid=hack]").click()
+            page.wait_for_timeout(300)
+            check("하크 요약 장 8개", page.locator(".chap").count() == 8, page.locator(".chap").count())
+            check("하크 헤더 160문항", "160문항" in page.locator(".hdr-t p").inner_text(),
+                  page.locator(".hdr-t p").inner_text())
+            check("하크 탭 활성", "on" in (page.locator("[data-act=tab][data-aid=hack]").get_attribute("class") or ""))
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(250)
+            check("하크 모두 펼치기", page.locator(".chap.open").count() == 8, page.locator(".chap.open").count())
+            htxt = page.locator("#app").inner_text()
+            check("하크 요약 내용(13일 플랜·GMDB·예금자보호)",
+                  all(w in htxt for w in ["13일 합격 플랜", "GMDB", "GMWB", "1억원", "15.4%", "체크리스트"]))
+            check("하크 요약 표 9개", page.locator(".chap.open table").count() == 9,
+                  page.locator(".chap.open table").count())
+            check("하크 학습표 Day 1~13 + D-day", "12/11 (금)" in htxt and "12/24 (목)" in htxt and "D-day" in htxt)
+            sched_tb = page.locator(".chap").first.locator("table").first
+            check("하크 스케줄 표 15행(헤더+14)", sched_tb.locator("tr").count() == 15, sched_tb.locator("tr").count())
+            check("하크 최저보증 4종 표", "최저중도인출금 보증" in htxt and "최저연금 보증" in htxt)
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(150)
+
+            print("\n[8j] 하크 문제집 — 모의 2회 + 과목별 8회")
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(300)
+            hr = page.locator("[data-act=round]")
+            check("하크 세트 칩 11개(10세트+전체)", hr.count() == 11, hr.count())
+            hsets = [hr.nth(i).inner_text().replace("\n", " ").strip() for i in range(hr.count())]
+            check("하크 세트 이름·순서",
+                  [x.split(" ")[0] for x in hsets[:5]] == ["모의", "모의", "1장", "1장", "2장"]
+                  and hsets[-1].startswith("전체"), hsets[:6])
+            check("하크 세트 8개 장별 이름",
+                  all(n in " | ".join(hsets) for n in ["1장 1회", "1장 2회", "4장 1회", "4장 2회"]))
+            check("하크 기본 모의 1회 40문항",
+                  "on" in (page.locator("[data-act=round][data-val=s1]").get_attribute("class") or "")
+                  and "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            check("하크 모의 1회 파트 칩 6개(전체+제1~4장·직업윤리)", page.locator("[data-act=area]").count() == 6,
+                  page.locator("[data-act=area]").count())
+            page.locator("[data-act=round][data-val=c3r2]").click()
+            page.wait_for_timeout(250)
+            check("하크 3장 2회 10문항", "10문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            check("하크 장별 파트 2개(전체+장)", page.locator("[data-act=area]").count() == 2,
+                  page.locator("[data-act=area]").count())
+            page.locator("[data-act=round][data-val=all]").click()
+            page.wait_for_timeout(250)
+            check("하크 전체 160문항", "160문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=round][data-val=c1r1]").click()
+            page.wait_for_timeout(200)
+
+            print("\n[8k] 하크 즉시 채점(O/X)")
+            page.locator("[data-act=start]").click()
+            page.wait_for_selector(".qcard")
+            check("하크 O/X 보기 2개", page.locator(".opt").count() == 2, page.locator(".opt").count())
+            check("하크 진행 10", "/ 10" in page.locator(".qt span").inner_text(),
+                  page.locator(".qt span").inner_text())
+            page.locator(".opt").first.click()
+            page.wait_for_timeout(250)
+            check("하크 즉시 피드백", page.locator(".fback").count() == 1)
+            check("하크 해설 표시", "콜" in page.locator(".fback .fb").inner_text(),
+                  page.locator(".fback .fb").inner_text()[:40])
+            page.locator("[data-act=quiz-close]").click()
+            page.wait_for_timeout(300)
+
+            print("\n[8l] 하크 해설집")
+            page.locator("[data-act=sub][data-sub=explain]").click()
+            page.wait_for_timeout(350)
+            hxr = page.locator("[data-act=ex-round]")
+            check("하크 해설 세트 칩 11개", hxr.count() == 11, hxr.count())
+            check("하크 해설 기본 모의 1회 40문항",
+                  "on" in (page.locator("[data-act=ex-round][data-val=s1]").get_attribute("class") or "")
+                  and page.locator(".ex").count() == 40, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=c1r1]").click()
+            page.wait_for_timeout(300)
+            check("하크 1장 1회 해설 10문항", page.locator(".ex").count() == 10, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=all]").click()
+            page.wait_for_timeout(400)
+            check("하크 해설 160문항", page.locator(".ex").count() == 160, page.locator(".ex").count())
+            page.locator("#exSearch").fill("예금자보호")
+            page.wait_for_timeout(300)
+            hshown = page.locator(".exlist .ex:visible").count()
+            check("하크 해설 검색", 0 < hshown < 160, hshown)
+            page.locator("[data-act=ex-clear]").click()
+            page.wait_for_timeout(250)
+            page.locator("[data-act=ex-round][data-val=s2]").click()
+            page.wait_for_timeout(300)
+            page.locator(".ex").first.locator(".exh").click()
+            page.wait_for_timeout(200)
+            check("하크 해설 펼침", page.locator(".ex").first.locator(".expbox").is_visible())
+            check("하크 해설 정답 표시", "정답" in page.locator(".ex").first.locator(".ansline").inner_text())
+            page.locator("[data-act=ex-round][data-val=s1]").click()
+            page.wait_for_timeout(250)
+
             print("\n[9] AI 새 40문항 (Gemini 모킹)")
             page.locator("[data-act=tab][data-aid=pickle]").click()
             page.wait_for_timeout(200)

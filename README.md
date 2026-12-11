@@ -10,8 +10,9 @@
 - **피클 탭**: 변액보험 80문항(1회차 40·2회차 40, O/X 16 + 4지선다 64), 요약본 5장(제1~4장+직업윤리, 숫자표 포함) 탑재
 - **부이 탭**: 요점정리 1종(5장·202개 절) + 문제 200문항(기출 1·2회 각 40 / 과목별 1·2회 각 60) + 전 문항 해설 탑재 (부이 PDF 5종)
 - **클릭 탭**: 요약집 1종(6장·31절: 시험개요·14일 학습표·4개 장·자체 연습 50문항) + 문제 200문항(실전 1·2회 각 40 / 장별 8회 각 15) + 전 문항 해설 탑재 (클릭 PDF 5종)
-- **나머지 탭(뮤즈·하크·Cue)**: 자료를 `data/{id}.js`에 넣으면 바로 렌더링. 지금은 빈 상태 안내 화면.
-- **세트가 여러 개인 탭**: `rounds`에 세트를 늘리면 문제집·해설집에 세트 칩이 자동으로 생긴다(부이=기출/과목별 4세트, 클릭=실전 2 + 장별 8 = 10세트).
+- **하크 탭**: 13일 합격 플랜 1종(8장: 시험정보·일자별 스케줄·4개 장·윤리·공략법·체크리스트) + 문제 160문항(모의 1·2회 각 40 / 과목별 8회 각 10, O/X 68·4지선다 92) + 전 문항 해설 탑재 (하크 PDF 5종)
+- **나머지 탭(뮤즈·Cue)**: 자료를 `data/{id}.js`에 넣으면 바로 렌더링. 지금은 빈 상태 안내 화면.
+- **세트가 여러 개인 탭**: `rounds`에 세트를 늘리면 문제집·해설집에 세트 칩이 자동으로 생긴다(부이=기출/과목별 4세트, 클릭=실전 2 + 장별 8 = 10세트, 하크=모의 2 + 과목별 8 = 10세트).
 - 기록·오답노트·AI 문제는 `localStorage`(`var_ins_quiz_v1`)에만 저장. Gemini 키는 기존 학습앱과 같은 `nh_risk_quiz_gemini_key_v1` 공유.
 - 안드로이드 뒤로가기(`popstate`), 오프라인(SW), 홈 화면 설치(manifest), 360~720px 반응형.
 
@@ -26,7 +27,8 @@ data/pickle.js      80문항 (생성물 — tools/make_pickle.py)
 data/pickle_summary.js  요약본 (직접 작성)
 data/buyi.js       요약본 5장 + 200문항 (생성물 — tools/build_buyi.py, 원본 JSON tools/buyi_data.json)
 data/click.js      요약본 6장 + 200문항 (생성물 — tools/build_click.py, 원본 tools/click_q.json + click_summary.json)
-data/{muse,hack,cue}.js  빈 템플릿
+data/hack.js       요약본 8장 + 160문항 (생성물 — tools/build_hark.py, 원본 tools/hark_q.json + hark_summary.json)
+data/{muse,cue}.js  빈 템플릿
 data/README.md      자료 넣는 형식
 sw.js, manifest.json, icon-192/512.png
 tools/make_pickle.py   cert_pwa/build/vb.json → data/pickle.js

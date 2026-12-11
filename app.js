@@ -16,7 +16,8 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v1.1';
+  var VERSION_TAG = 'v1.2';
+  var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
 
   /* ---------------------------------------------------------------- 도구 */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -118,7 +119,7 @@
   function typeLabel(q) { return q.type === 'ox' || q.opts.length === 2 ? 'O/X' : '4지선다'; }
 
   /* ---------------------------------------------------------------- 저장 */
-  function blankState() { return { v: 1, aid: 'pickle', sub: {}, per: {}, model: '' }; }
+  function blankState() { return { v: STATE_V, aid: 'pickle', sub: {}, per: {}, model: '' }; }
   function loadState() {
     try {
       var raw = localStorage.getItem(LS);
@@ -130,12 +131,27 @@
       b.sub = (s.sub && typeof s.sub === 'object') ? s.sub : {};
       b.per = (s.per && typeof s.per === 'object') ? s.per : {};
       b.model = s.model || '';
+      if ((Number(s.v) || 1) < STATE_V) {
+        /* v1 → v2 1회 마이그레이션: 저장된 '전체' 선택을 지워 첫 세트가 기본이 되게 한다 */
+        Object.keys(b.per).forEach(function (k) {
+          var ui = b.per[k] && b.per[k].ui;
+          if (ui) { delete ui.round; delete ui.exRound; }
+        });
+      }
       return b;
     } catch (e) { return blankState(); }
   }
   var S = loadState();
   function save() {
     try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { }
+  }
+  function firstRound(aid) {
+    var rs = D(aid).rounds || [];
+    return rs.length ? rs[0].id : 'all';
+  }
+  function roundOk(aid, rid) {
+    if (rid === 'all') return true;
+    return (D(aid).rounds || []).some(function (r) { return r.id === rid; });
   }
   function P(aid) {
     if (!S.per[aid]) S.per[aid] = {};
@@ -144,10 +160,10 @@
     if (!p.wrong) p.wrong = {};
     if (!p.history) p.history = [];
     if (!p.ui) p.ui = {};
-    if (!p.ui.round) p.ui.round = 'all';
+    if (!p.ui.round || !roundOk(aid, p.ui.round)) p.ui.round = firstRound(aid);
     if (!p.ui.area) p.ui.area = 'all';
     if (!p.ui.mode) p.ui.mode = 'instant';
-    if (!p.ui.exRound) p.ui.exRound = 'all';
+    if (!p.ui.exRound || !roundOk(aid, p.ui.exRound)) p.ui.exRound = firstRound(aid);
     if (!p.ui.exArea) p.ui.exArea = 'all';
     if (!p.open) p.open = {};
     return p;
@@ -359,11 +375,12 @@
         '<button class="x" data-act="drop-session" aria-label="이어 풀기 삭제">' + icon('x', 16) + '</button></div>';
     }
 
+    /* 세트 칩: 1회차 → 2회차 … 먼저, '전체'는 맨 뒤 */
     var roundChips = '<div class="chips wrap">' +
-      chip('전체', roundCount(aid, 'all') + '문항', ui.round === 'all', 'round', 'all') +
       d.rounds.map(function (r) {
         return chip(r.name, roundCount(aid, r.id) + '문항', ui.round === r.id, 'round', r.id);
-      }).join('') + '</div>';
+      }).join('') +
+      chip('전체', roundCount(aid, 'all') + '문항', ui.round === 'all', 'round', 'all') + '</div>';
 
     var areaChips = '<div class="chips wrap">' +
       chip('전체', list.length + '문항', ui.area === 'all', 'area', 'all') +
@@ -727,11 +744,11 @@
       return true;
     });
     var chips = '<div class="chips wrap" style="margin-bottom:10px">' +
-      chip('전체', d.questions.length + '문항', exRound === 'all', 'ex-round', 'all') +
       d.rounds.map(function (r) {
         var n = d.questions.filter(function (q) { return q.round === r.id; }).length;
         return n ? chip(r.name, n + '문항', exRound === r.id, 'ex-round', r.id) : '';
       }).join('') +
+      chip('전체', d.questions.length + '문항', exRound === 'all', 'ex-round', 'all') +
       '</div><div class="chips wrap" style="margin-bottom:12px">' +
       chip('파트 전체', list.length, exArea === 'all', 'ex-area', 'all') +
       areaList(aid).map(function (ar) {

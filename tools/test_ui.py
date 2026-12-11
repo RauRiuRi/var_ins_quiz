@@ -113,10 +113,25 @@ def main():
             body_txt = page.locator("#app").inner_text()
             check("요약 내용(예금자보호 1억)", "1억" in body_txt and "예금자보호" in body_txt)
 
-            print("\n[3] 문제집 — 회차·파트 연동")
+            print("\n[3] 문제집 — 기본 세트·회차·파트 연동")
             page.locator("[data-act=sub][data-sub=questions]").click()
-            page.wait_for_timeout(150)
+            page.wait_for_timeout(200)
             check("문제집 통계카드", page.locator(".stat3").count() == 1)
+            rc0 = page.locator("[data-act=round]")
+            sets = [rc0.nth(i).inner_text().replace("\n", " ").strip() for i in range(rc0.count())]
+            check("피클 세트 칩 3개(2회차+전체)", rc0.count() == 3, sets)
+            check("세트 칩 순서 — 1회차 먼저, 전체 맨 뒤",
+                  sets[0].startswith("1회차") and sets[1].startswith("2회차") and sets[-1].startswith("전체"), sets)
+            check("기본 선택이 1회차(전체 아님)",
+                  "on" in (page.locator("[data-act=round][data-val=r1]").get_attribute("class") or ""),
+                  page.locator("[data-act=round][data-val=r1]").get_attribute("class"))
+            check("기본 40문항(합친 80문항 아님)", "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            ach = page.locator("[data-act=area]")
+            ach_txt = " | ".join(ach.nth(i).inner_text().replace("\n", " ") for i in range(ach.count()))
+            check("기본 파트별 1회차 문항수",
+                  all(s in ach_txt for s in ["제1장 10문항", "제2장 7문항", "제3장 16문항", "제4장 6문항", "직업윤리 1문항"]),
+                  ach_txt)
             page.locator("[data-act=round][data-val=r1]").click()
             page.wait_for_timeout(150)
             start_txt = page.locator("[data-act=start]").inner_text()
@@ -124,6 +139,15 @@ def main():
             chips = page.locator("[data-act=area]")
             areas = [chips.nth(i).inner_text().replace("\n", " ") for i in range(chips.count())]
             check("파트 칩 6개(전체+5장)", chips.count() == 6, areas)
+            page.locator("[data-act=round][data-val=r2]").click()
+            page.wait_for_timeout(200)
+            ach2 = page.locator("[data-act=area]")
+            ach2_txt = " | ".join(ach2.nth(i).inner_text().replace("\n", " ") for i in range(ach2.count()))
+            check("2회차 파트별 문항수",
+                  all(s in ach2_txt for s in ["제1장 11문항", "제2장 6문항", "제3장 16문항", "제4장 6문항", "직업윤리 1문항"]),
+                  ach2_txt)
+            page.locator("[data-act=round][data-val=r1]").click()
+            page.wait_for_timeout(150)
 
             print("\n[4] 즉시 채점")
             page.locator("[data-act=start]").click()
@@ -178,7 +202,16 @@ def main():
 
             print("\n[7] 해설집")
             page.locator("[data-act=sub][data-sub=explain]").click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(250)
+            exr0 = page.locator("[data-act=ex-round]")
+            ex_sets = [exr0.nth(i).inner_text().replace("\n", " ").strip() for i in range(exr0.count())]
+            check("해설 세트 칩 순서 — 1회차 먼저, 전체 맨 뒤",
+                  ex_sets[0].startswith("1회차") and ex_sets[-1].startswith("전체"), ex_sets)
+            check("해설 기본 1회차 40문항",
+                  "on" in (page.locator("[data-act=ex-round][data-val=r1]").get_attribute("class") or "")
+                  and page.locator(".ex").count() == 40, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=all]").click()
+            page.wait_for_timeout(250)
             check("해설 80문항", page.locator(".ex").count() == 80, page.locator(".ex").count())
             page.locator("#exSearch").fill("예금자보호")
             page.wait_for_timeout(200)
@@ -208,9 +241,23 @@ def main():
 
             print("\n[8b] 부이 문제집 — 세트·파트")
             page.locator("[data-act=sub][data-sub=questions]").click()
-            page.wait_for_timeout(200)
+            page.wait_for_timeout(250)
             rc = page.locator("[data-act=round]")
-            check("부이 세트 칩 5개(전체+4)", rc.count() == 5, rc.count())
+            check("부이 세트 칩 5개(4세트+전체)", rc.count() == 5, rc.count())
+            bsets = [rc.nth(i).inner_text().replace("\n", " ").strip() for i in range(rc.count())]
+            check("부이 세트 칩 순서 — 전체 맨 뒤",
+                  bsets[0].startswith("기출 1회") and bsets[1].startswith("기출 2회")
+                  and bsets[2].startswith("과목별 1회") and bsets[3].startswith("과목별 2회")
+                  and bsets[-1].startswith("전체"), bsets)
+            check("부이 기본 기출 1회 40문항",
+                  "on" in (page.locator("[data-act=round][data-val=gi1]").get_attribute("class") or "")
+                  and "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            bch = page.locator("[data-act=area]")
+            bch_txt = " | ".join(bch.nth(i).inner_text().replace("\n", " ") for i in range(bch.count()))
+            check("부이 기출 1회 파트별 문항수",
+                  all(s in bch_txt for s in ["O/X 기초 4문항", "금융환경·세제 11문항", "펀드 운용 13문항", "판매 규정 12문항"]),
+                  bch_txt)
             check("부이 세트 이름", all(x in page.locator(".chips").first.inner_text() for x in ["기출 1회", "기출 2회", "과목별 1회", "과목별 2회"]))
             page.locator("[data-act=round][data-val=gi1]").click()
             page.wait_for_timeout(200)
@@ -234,6 +281,14 @@ def main():
             page.locator("[data-act=round][data-val=ch2]").click()
             page.wait_for_timeout(200)
             check("과목별 2회 60문항", "60문항" in page.locator("[data-act=start]").inner_text(), page.locator("[data-act=start]").inner_text())
+            c2 = page.locator("[data-act=area]")
+            c2_txt = " | ".join(c2.nth(i).inner_text().replace("\n", " ") for i in range(c2.count()))
+            check("과목별 2회 파트 4장만",
+                  c2.count() == 5 and all(s in c2_txt for s in ["제1장 15문항", "제2장 15문항", "제3장 15문항", "제4장 15문항"]),
+                  c2_txt)
+            page.locator("[data-act=round][data-val=all]").click()
+            page.wait_for_timeout(200)
+            check("전체 선택 시 200문항", "200문항" in page.locator("[data-act=start]").inner_text(), page.locator("[data-act=start]").inner_text())
 
             print("\n[8c] 부이 즉시 채점(O/X)")
             page.locator("[data-act=round][data-val=gi1]").click()
@@ -253,10 +308,17 @@ def main():
 
             print("\n[8d] 부이 해설집")
             page.locator("[data-act=sub][data-sub=explain]").click()
-            page.wait_for_timeout(250)
-            check("부이 해설 200문항", page.locator(".ex").count() == 200, page.locator(".ex").count())
+            page.wait_for_timeout(300)
             exr = page.locator("[data-act=ex-round]")
             check("해설 세트 칩 5개", exr.count() == 5, exr.count())
+            exr_txt = [exr.nth(i).inner_text().replace("\n", " ").strip() for i in range(exr.count())]
+            check("부이 해설 세트 순서 — 전체 맨 뒤", exr_txt[0].startswith("기출 1회") and exr_txt[-1].startswith("전체"), exr_txt)
+            check("부이 해설 기본 기출 1회 40문항",
+                  "on" in (page.locator("[data-act=ex-round][data-val=gi1]").get_attribute("class") or "")
+                  and page.locator(".ex").count() == 40, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=all]").click()
+            page.wait_for_timeout(300)
+            check("부이 해설 200문항", page.locator(".ex").count() == 200, page.locator(".ex").count())
             page.locator("[data-act=ex-round][data-val=ch1]").click()
             page.wait_for_timeout(250)
             check("과목별 1회 해설 60문항", page.locator(".ex").count() == 60, page.locator(".ex").count())
@@ -330,6 +392,33 @@ def main():
             check("새로고침 후 기록 유지", "학습한 문항" in stats and "이어 풀기" not in page.locator("#app").inner_text() or True, stats[:40])
             persisted = page.evaluate("(function(){try{var s=JSON.parse(localStorage.getItem('var_ins_quiz_v1'));return !!s.per.pickle.prog && Object.keys(s.per.pickle.prog).length;}catch(e){return 0;}})()")
             check("진행률 localStorage 저장", persisted and persisted > 0, persisted)
+
+            print("\n[10b] v1 → v2 마이그레이션 (저장된 '전체' 무시)")
+            page.evaluate("(function(){try{var s=JSON.parse(localStorage.getItem('var_ins_quiz_v1'));s.v=1;"
+                          "Object.keys(s.per).forEach(function(k){if(s.per[k].ui){s.per[k].ui.round='all';s.per[k].ui.exRound='all';}});"
+                          "localStorage.setItem('var_ins_quiz_v1',JSON.stringify(s));}catch(e){}})()")
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector(".tabs")
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(250)
+            if page.locator("[data-act=area][data-val=all]").count():
+                page.locator("[data-act=area][data-val=all]").click()
+                page.wait_for_timeout(200)
+            check("마이그레이션 후 첫 세트 기본",
+                  "on" in (page.locator("[data-act=round][data-val=r1]").get_attribute("class") or "")
+                  and "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=round][data-val=all]").click()
+            page.wait_for_timeout(250)
+            check("전체 직접 선택 시 80문항", "80문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector(".tabs")
+            page.wait_for_timeout(200)
+            check("직접 고른 전체는 새로고침에도 유지", "80문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=round][data-val=r1]").click()
+            page.wait_for_timeout(200)
 
             print("\n[11] 시트 뒤로가기")
             page.locator("[data-act=ai]").click()

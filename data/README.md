@@ -2,8 +2,9 @@
 
 이 앱은 **AI 비서 6탭 × (요약본 · 문제집 · 해설집)** 구조입니다.
 피클 탭은 `data/pickle.js`(80문항) + `data/pickle_summary.js`(요약본),
-부이 탭은 `data/buyi.js`(요약본 5장 + 200문항, 세트 4개)로 채워져 있고,
-나머지 4탭(클릭·뮤즈·하크·Cue)은 빈 템플릿(`data/{id}.js`)입니다.
+부이 탭은 `data/buyi.js`(요약본 5장 + 200문항, 세트 4개),
+클릭 탭은 `data/click.js`(요약본 6장 + 200문항, 세트 10개)로 채워져 있고,
+나머지 탭(뮤즈·하크·Cue)은 빈 템플릿(`data/{id}.js`)입니다.
 
 수호님이 보내준 자료(텍스트·PDF·사진)를 정리해 **해당 id 파일 하나만** 채우면 앱을 고치지 않아도 바로 렌더링됩니다.
 파일은 이미 `index.html`에 로드되어 있으므로 새 파일을 추가할 필요가 없습니다.
@@ -14,7 +15,7 @@
 |---|---|
 | 피클 | `data/pickle.js` (문제) + `data/pickle_summary.js` (요약) |
 | 부이 | `data/buyi.js` (요약+문제 한 파일, 세트 4개) |
-| 클릭 | `data/click.js` |
+| 클릭 | `data/click.js` (요약+문제 한 파일, 세트 10개) |
 | 뮤즈 | `data/muse.js` |
 | 하크 | `data/hack.js` |
 | Cue | `data/cue.js` |
@@ -74,4 +75,4 @@ summary: [
 
 ## 배포 후
 
-`sw.js`의 `CACHE` 이름(`var-ins-quiz-v1`)을 올려야 폰 홈 화면 앱이 새 데이터를 받습니다.
+`sw.js`의 `CACHE` 이름(`var-ins-quiz-v4`)을 올려야 폰 홈 화면 앱이 새 데이터를 받습니다.

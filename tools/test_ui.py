@@ -338,6 +338,106 @@ def main():
             check("부이 해설 펼침", page.locator(".ex").first.locator(".expbox").is_visible())
             check("부이 해설 정답 표시", "정답" in page.locator(".ex").first.locator(".ansline").inner_text())
 
+            print("\n[8e] 클릭 탭 — 요약본")
+            page.locator("[data-act=tab][data-aid=click]").click()
+            page.wait_for_timeout(300)
+            check("클릭 요약 장 6개", page.locator(".chap").count() == 6, page.locator(".chap").count())
+            check("클릭 헤더 200문항", "200문항" in page.locator(".hdr-t p").inner_text(),
+                  page.locator(".hdr-t p").inner_text())
+            check("클릭 탭 활성", "on" in (page.locator("[data-act=tab][data-aid=click]").get_attribute("class") or ""))
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(250)
+            check("클릭 모두 펼치기", page.locator(".chap.open").count() == 6, page.locator(".chap.open").count())
+            ctxt = page.locator("#app").inner_text()
+            check("클릭 요약 내용(시험기준·GMAB·적정성)",
+                  all(w in ctxt for w in ["문항·배점·합격선", "GMAB", "적정성", "예금자보호", "1억원"]))
+            check("클릭 요약 표 9개(기준·학습표 5 + 상품표 + 연습 3)", page.locator(".chap.open table").count() == 9,
+                  page.locator(".chap.open table").count())
+            check("클릭 학습표 Day 14", "Day 14 · 12/24(목)" in ctxt)
+            check("클릭 자체 연습 50문항", "A형 · 12/20 · 20문항" in ctxt and "B형 · 12/22 · 20문항" in ctxt)
+            check("클릭 진단 정답표", "6만원 (1,200×50,000÷1,000)" in ctxt)
+            last_tb = page.locator(".chap").last.locator("table").last
+            check("클릭 B형 표 20행+헤더", last_tb.locator("tr").count() == 21, last_tb.locator("tr").count())
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(150)
+
+            print("\n[8f] 클릭 문제집 — 실전 2회 + 장별 8회")
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(300)
+            rc = page.locator("[data-act=round]")
+            check("클릭 세트 칩 11개(10세트+전체)", rc.count() == 11, rc.count())
+            csets = [rc.nth(i).inner_text().replace("\n", " ").strip() for i in range(rc.count())]
+            check("클릭 세트 이름·순서",
+                  [x.split(" ")[0] for x in csets[:5]] == ["실전", "실전", "1장", "1장", "2장"]
+                  and csets[-1].startswith("전체"), csets[:6])
+            check("클릭 세트 8개 장별 이름",
+                  all(n in " | ".join(csets) for n in ["1장 1회", "1장 2회", "4장 1회", "4장 2회"]))
+            check("클릭 기본 실전 1회 40문항",
+                  "on" in (page.locator("[data-act=round][data-val=s1]").get_attribute("class") or "")
+                  and "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            check("클릭 실전 1회 파트 5개", page.locator("[data-act=area]").count() == 5,
+                  page.locator("[data-act=area]").count())
+            page.locator("[data-act=round][data-val=c3r2]").click()
+            page.wait_for_timeout(250)
+            check("클릭 3장 2회 15문항", "15문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            check("클릭 장별 파트 2개(전체+장)", page.locator("[data-act=area]").count() == 2,
+                  page.locator("[data-act=area]").count())
+            check("클릭 세트 힌트", "변액보험" in page.locator(".field .lb").first.inner_text(),
+                  page.locator(".field .lb").first.inner_text())
+            page.locator("[data-act=round][data-val=all]").click()
+            page.wait_for_timeout(250)
+            check("클릭 전체 200문항", "200문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=round][data-val=c1r1]").click()
+            page.wait_for_timeout(200)
+
+            print("\n[8g] 즉시 채점(O/X 아님·4지선다)")
+            page.locator("[data-act=start]").click()
+            page.wait_for_selector(".qcard")
+            check("클릭 4지선다 4보기", page.locator(".opt").count() == 4, page.locator(".opt").count())
+            check("클릭 진행 15", "/ 15" in page.locator(".qt span").inner_text(),
+                  page.locator(".qt span").inner_text())
+            check("클릭 파트 배지", "제1장" in page.locator(".qmeta").inner_text(),
+                  page.locator(".qmeta").inner_text())
+            page.locator(".opt").first.click()
+            page.wait_for_timeout(250)
+            check("클릭 즉시 피드백", page.locator(".fback").count() == 1)
+            check("클릭 해설 표시", len(page.locator(".fback .fb").inner_text()) > 5,
+                  page.locator(".fback .fb").inner_text()[:40])
+            page.locator("[data-act=quiz-close]").click()
+            page.wait_for_timeout(300)
+
+            print("\n[8h] 클릭 해설집")
+            page.locator("[data-act=sub][data-sub=explain]").click()
+            page.wait_for_timeout(350)
+            exr = page.locator("[data-act=ex-round]")
+            check("클릭 해설 세트 칩 11개", exr.count() == 11, exr.count())
+            check("클릭 해설 기본 실전 1회 40문항",
+                  "on" in (page.locator("[data-act=ex-round][data-val=s1]").get_attribute("class") or "")
+                  and page.locator(".ex").count() == 40, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=c1r1]").click()
+            page.wait_for_timeout(300)
+            check("클릭 1장 1회 해설 15문항", page.locator(".ex").count() == 15, page.locator(".ex").count())
+            page.locator("[data-act=ex-round][data-val=all]").click()
+            page.wait_for_timeout(400)
+            check("클릭 해설 200문항", page.locator(".ex").count() == 200, page.locator(".ex").count())
+            page.locator("#exSearch").fill("예금자보호")
+            page.wait_for_timeout(300)
+            shown = page.locator(".exlist .ex:visible").count()
+            check("클릭 해설 검색", 0 < shown < 200, shown)
+            page.locator("[data-act=ex-clear]").click()
+            page.wait_for_timeout(250)
+            page.locator("[data-act=ex-round][data-val=s2]").click()
+            page.wait_for_timeout(300)
+            check("클릭 실전 2회 해설 40문항", page.locator(".ex").count() == 40, page.locator(".ex").count())
+            page.locator(".ex").first.locator(".exh").click()
+            page.wait_for_timeout(200)
+            check("클릭 해설 펼침", page.locator(".ex").first.locator(".expbox").is_visible())
+            page.locator("[data-act=ex-round][data-val=s1]").click()
+            page.wait_for_timeout(250)
+
             print("\n[9] AI 새 40문항 (Gemini 모킹)")
             page.locator("[data-act=tab][data-aid=pickle]").click()
             page.wait_for_timeout(200)

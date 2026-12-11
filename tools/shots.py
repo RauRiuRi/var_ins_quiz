@@ -90,7 +90,7 @@ def main():
             pg.locator("[data-act=start]").click()
             pg.wait_for_selector(".qcard")
             for i in range(40):
-                a = pg.evaluate("(function(){var q=window.VAR_INS_DATA.pickle.questions;var t=(document.querySelector('.qstem')||{}).innerText||'';t=t.replace(/\s+/g,'');for(var k=0;k<q.length;k++){var s=q[k].stem.replace(/<[^>]+>/g,'').replace(/\s+/g,'');if(s===t)return q[k].ans;}return 0;})()")
+                a = pg.evaluate("(function(){var q=window.VAR_INS_DATA.pickle.questions;var t=(document.querySelector('.qstem')||{}).innerText||'';t=t.replace(/\\s+/g,'');for(var k=0;k<q.length;k++){var s=q[k].stem.replace(/<[^>]+>/g,'').replace(/\\s+/g,'');if(s===t)return q[k].ans;}return 0;})()")
                 pg.locator(".opt").nth(a).click()
                 pg.wait_for_timeout(20)
                 if i < 39:

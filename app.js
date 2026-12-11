@@ -626,7 +626,7 @@
     V.result = {
       aid: sess.aid, title: sess.title, total: total, correct: correct, score: score,
       pass: score >= (EX.pass || 70), parts: partArr, wrong: wrong, elapsed: elapsed,
-      mode: sess.mode, auto: !!auto
+      mode: sess.mode, auto: !!auto, source: sess.source
     };
     SESS = null;
     V.screen = 'result';
@@ -1218,12 +1218,22 @@
       case 'again': {
         var r = V.result;
         if (!r) break;
-        var aid2 = r.aid;
-        var d2 = D(aid2);
-        /* 한 번 더: 같은 과목의 전체 문항에서 다시 고른다 */
-        var allQs = d2.questions.slice();
-        var sel = r.mode === 'mock' ? pickMock(allQs, Math.min(EX.items || 40, allQs.length)) : allQs;
-        startSession(aid2, sel, r.mode, r.title, 'round', true);
+        var aid2 = r.aid, d2 = D(aid2), pool;
+        if (r.source === 'ai') {
+          pool = (P(aid2).ai40 && P(aid2).ai40.questions) || [];
+          if (!pool.length) pool = d2.questions.slice();
+        } else if (r.source === 'wrong') {
+          var pw2 = P(aid2);
+          pool = Object.keys(pw2.wrong).map(function (id) {
+            return d2.questions.filter(function (q) { return q.id === id; })[0];
+          }).filter(Boolean);
+          if (!pool.length) pool = d2.questions.slice();
+        } else {
+          pool = d2.questions.slice();
+        }
+        var sel = (r.mode === 'mock' && r.source !== 'ai' && r.source !== 'wrong')
+          ? pickMock(pool, Math.min(EX.items || 40, pool.length)) : pool;
+        startSession(aid2, sel, r.mode, r.title, r.source || 'round', true);
         break;
       }
       case 'retry-wrong': {

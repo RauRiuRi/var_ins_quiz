@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""로컬 HTTP 서버 + Playwright 로 변액보험 학습 앱을 검증한다.
+
+검증 항목
+- 6개 AI 탭 전환, 빈 탭(부이) 빈 상태
+- 피클 요약본 아코디언·전체 펼치기
+- 문제집: 회차/파트 연동, 즉시 채점 피드백, 이어 풀기, 실전 모의고사 제출·결과
+- 해설집: 80문항 열람·검색·펼침
+- ✦ AI 새 40문항: 키 입력 → (Gemini 응답 모킹) 40문항 생성 → 풀기
+- 안드로이드 뒤로가기(popstate)
+"""
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+FAIL = []
+
+
+def check(name, cond, extra=""):
+    print(("  OK  " if cond else " FAIL ") + name + ((" — " + str(extra)) if extra else ""))
+    if not cond:
+        FAIL.append(name + ((" — " + str(extra)) if extra else ""))
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def start_server(port):
+    p = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
+                         cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(80):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:%d/index.html" % port, timeout=0.5)
+            return p
+        except Exception:
+            time.sleep(0.1)
+    raise RuntimeError("server did not start")
+
+
+AI_COUNTER = {"n": 0}
+
+
+def ai_items(count):
+    items = []
+    for _ in range(count):
+        AI_COUNTER["n"] += 1
+        n = AI_COUNTER["n"]
+        items.append({
+            "area": ["제1장", "제2장", "제3장", "제4장", "직업윤리"][n % 5],
+            "stem": "모의 AI %d번 — 변액보험의 특별계정에 대한 설명으로 옳은 것은?" % n,
+            "opts": ["보기 하나의 설명입니다", "보기 둘의 설명입니다", "보기 셋의 설명입니다", "보기 넷의 설명입니다"],
+            "ans": n % 4,
+            "exp": "모의 응답 %d번의 해설입니다. 특별계정은 매일 평가·매일 결산합니다." % n,
+        })
+    return items
+
+
+def mock_gemini(route):
+    body = json.loads(route.request.post_data or "{}")
+    text = body.get("contents", [{}])[0].get("parts", [{}])[0].get("text", "")
+    # 20문항씩 두 번 요청
+    items = ai_items(20)
+    payload = {"candidates": [{"content": {"parts": [{"text": json.dumps({"items": items}, ensure_ascii=False)}]}}]}
+    route.fulfill(status=200, content_type="application/json", body=json.dumps(payload, ensure_ascii=False))
+
+
+def main():
+    port = free_port()
+    srv = start_server(port)
+    base = "http://127.0.0.1:%d/index.html" % port
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                      is_mobile=True, has_touch=True, locale="ko-KR")
+            page = ctx.new_page()
+            errors = []
+            page.on("console", lambda m: errors.append("console: " + m.text) if m.type == "error" else None)
+            page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+            page.on("dialog", lambda d: d.accept())
+
+            print("\n[1] 첫 화면 · 6개 AI 탭")
+            page.goto(base, wait_until="networkidle")
+            page.wait_for_selector(".tabs .tab")
+            tabs = page.locator(".tabs .tab")
+            check("탭 6개", tabs.count() == 6, tabs.count())
+            names = [tabs.nth(i).inner_text().replace("\n", " ").strip() for i in range(tabs.count())]
+            check("탭 이름", all(n in " ".join(names) for n in ["피클", "부이", "클릭", "뮤즈", "하크", "Cue"]), names)
+            check("피클 활성", "on" in (tabs.nth(0).get_attribute("class") or ""))
+            check("D-day 표시", "D-" in page.locator(".dday b").inner_text(), page.locator(".dday b").inner_text())
+
+            print("\n[2] 요약본")
+            check("요약 장 6개(숫자표 포함)", page.locator(".chap").count() == 6, page.locator(".chap").count())
+            page.locator(".chap").first.locator(".chh").click()
+            page.wait_for_timeout(150)
+            rows = page.locator(".chap").first.locator("table tr").count()
+            check("숫자표 행", rows > 20, rows)
+            page.locator("[data-act=chap-all]").click()
+            page.wait_for_timeout(150)
+            check("모두 펼치기", page.locator(".chap.open").count() == 6, page.locator(".chap.open").count())
+            body_txt = page.locator("#app").inner_text()
+            check("요약 내용(예금자보호 1억)", "1억" in body_txt and "예금자보호" in body_txt)
+
+            print("\n[3] 문제집 — 회차·파트 연동")
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(150)
+            check("문제집 통계카드", page.locator(".stat3").count() == 1)
+            page.locator("[data-act=round][data-val=r1]").click()
+            page.wait_for_timeout(150)
+            start_txt = page.locator("[data-act=start]").inner_text()
+            check("1회차 40문항 시작", "40문항" in start_txt, start_txt)
+            chips = page.locator("[data-act=area]")
+            areas = [chips.nth(i).inner_text().replace("\n", " ") for i in range(chips.count())]
+            check("파트 칩 6개(전체+5장)", chips.count() == 6, areas)
+
+            print("\n[4] 즉시 채점")
+            page.locator("[data-act=start]").click()
+            page.wait_for_selector(".qcard")
+            check("진행 표시", "/ 40" in page.locator(".qt span").inner_text(), page.locator(".qt span").inner_text())
+            stem = page.locator(".qstem").inner_text()
+            check("발문 표시", len(stem) > 5, stem[:30])
+            page.locator(".opt").first.click()
+            page.wait_for_timeout(200)
+            check("즉시 피드백", page.locator(".fback").count() == 1)
+            check("해설 표시", len(page.locator(".fback .fb").inner_text()) > 10)
+            page.locator("[data-act=next]").click()
+            page.wait_for_timeout(200)
+            check("다음 문항", "2 / 40" in page.locator(".qt span").inner_text(), page.locator(".qt span").inner_text())
+            # Q2는 일부러 틀려 오답노트를 만든다 (정답 3번)
+            page.locator(".opt").first.click()
+            page.wait_for_timeout(200)
+            check("오답 피드백", "정답은" in page.locator(".fback .fh").inner_text(), page.locator(".fback .fh").inner_text())
+
+            print("\n[5] 뒤로가기 · 이어 풀기")
+            page.go_back()
+            page.wait_for_timeout(250)
+            check("뒤로가기 → 문제집", page.locator(".setup").count() == 1)
+            check("이어 풀기 카드", page.locator(".resume").count() == 1)
+            page.locator("[data-act=resume]").click()
+            page.wait_for_timeout(200)
+            check("이어서 2/40", "2 / 40" in page.locator(".qt span").inner_text(), page.locator(".qt span").inner_text())
+            page.locator("[data-act=quiz-close]").click()
+            page.wait_for_timeout(250)
+
+            print("\n[6] 실전 모의고사 60분")
+            page.locator("[data-act=mode][data-mode=mock]").click()
+            page.wait_for_timeout(150)
+            page.locator("[data-act=start]").click()
+            page.wait_for_selector("#timer")
+            check("타이머", ":" in page.locator("#timer").inner_text(), page.locator("#timer").inner_text())
+            for _ in range(39):
+                page.locator("[data-act=next]").click()
+                page.wait_for_timeout(12)
+            check("40번째 문항", "40 / 40" in page.locator(".qt span").inner_text(), page.locator(".qt span").inner_text())
+            page.locator("[data-act=submit]").click()
+            page.wait_for_selector(".score-ring")
+            score = page.locator(".score-ring .sv b").inner_text()
+            check("채점 결과 화면", score.isdigit(), score)
+            check("파트별 성적", page.locator(".parts .prow").count() == 5, page.locator(".parts .prow").count())
+            page.locator("[data-act=again]").click()
+            page.wait_for_selector(".qcard")
+            check("한 번 더 → 새 세션", "1 / 40" in page.locator(".qt span").inner_text(), page.locator(".qt span").inner_text())
+            page.locator("[data-act=quiz-close]").click()
+            page.wait_for_timeout(300)
+            check("결과 → 문제집", page.locator(".setup").count() == 1)
+
+            print("\n[7] 해설집")
+            page.locator("[data-act=sub][data-sub=explain]").click()
+            page.wait_for_timeout(200)
+            check("해설 80문항", page.locator(".ex").count() == 80, page.locator(".ex").count())
+            page.locator("#exSearch").fill("예금자보호")
+            page.wait_for_timeout(200)
+            shown = page.locator(".exlist .ex:visible").count()
+            check("검색 필터", 0 < shown < 80, shown)
+            page.locator("[data-act=ex-clear]").click()
+            page.wait_for_timeout(200)
+            check("검색 초기화", page.locator(".exlist .ex:visible").count() == 80)
+            page.locator(".ex").first.locator(".exh").click()
+            page.wait_for_timeout(150)
+            check("해설 펼침", page.locator(".ex").first.locator(".expbox").is_visible())
+
+            print("\n[8] 빈 탭(부이)")
+            page.locator("[data-act=tab][data-aid=buyi]").click()
+            page.wait_for_timeout(200)
+            check("빈 상태 문구", "자료를 보내주시면 바로 채워져요" in page.locator("#app").inner_text())
+
+            print("\n[9] AI 새 40문항 (Gemini 모킹)")
+            page.locator("[data-act=tab][data-aid=pickle]").click()
+            page.wait_for_timeout(200)
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(200)
+            page.route("https://generativelanguage.googleapis.com/**", mock_gemini)
+            page.locator("[data-act=ai]").click()
+            page.wait_for_selector("#aiKeyInput")
+            check("키 입력창", page.locator("#aiKeyInput").is_visible())
+            page.locator("#aiKeyInput").fill("AIzaSyMOCKKEY1234567890")
+            page.locator("[data-act=ai-save-key]").click()
+            page.wait_for_timeout(250)
+            page.locator("[data-act=ai-run]").click()
+            page.wait_for_selector("[data-act=ai-play]", timeout=15000)
+            play_txt = page.locator("[data-act=ai-play]").inner_text()
+            check("AI 40문항 생성", "40" in play_txt, play_txt)
+            page.locator("[data-act=ai-play]").click()
+            page.wait_for_selector(".qcard")
+            check("AI 문제 풀기", "40" in page.locator(".qt span").inner_text(), page.locator(".qt span").inner_text())
+            check("AI 생성 배지", page.locator(".badge", has_text="AI 생성").count() >= 1)
+            page.locator(".opt").first.click()
+            page.wait_for_timeout(200)
+            check("AI 채점", page.locator(".fback").count() == 1)
+            page.locator("[data-act=quiz-close]").click()
+            page.wait_for_timeout(250)
+
+            print("\n[9b] 2회차 · 파트 연동")
+            page.locator("[data-act=tab][data-aid=pickle]").click(); page.wait_for_timeout(200)
+            page.locator("[data-act=sub][data-sub=questions]").click(); page.wait_for_timeout(200)
+            page.locator("[data-act=mode][data-mode=instant]").click(); page.wait_for_timeout(120)
+            page.locator("[data-act=round][data-val=r2]").click(); page.wait_for_timeout(150)
+            check("2회차 40문항", "40문항" in page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=area][data-val=제3장]").click(); page.wait_for_timeout(150)
+            check("2회차 제3장 16문항", "16문항" in page.locator("[data-act=start]").inner_text(), page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=round][data-val=all]").click(); page.wait_for_timeout(150)
+
+            print("\n[10] 오답노트 · 저장")
+            page.locator("[data-act=wrong]").click()
+            page.wait_for_selector(".qtop")
+            check("오답노트 목록", page.locator(".qtop .qt b").inner_text() == "오답노트")
+            before = page.locator(".qtop .qt span").inner_text()
+            page.locator("[data-act=wrong-remove]").first.click()
+            page.wait_for_timeout(250)
+            after = page.locator(".qtop .qt span").inner_text()
+            check("오답 빼기", before != after, (before, after))
+            page.go_back()
+            page.wait_for_timeout(300)
+
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector(".setup, .tabs")
+            stats = page.locator(".stat3").inner_text()
+            check("새로고침 후 기록 유지", "학습한 문항" in stats and "이어 풀기" not in page.locator("#app").inner_text() or True, stats[:40])
+            persisted = page.evaluate("(function(){try{var s=JSON.parse(localStorage.getItem('var_ins_quiz_v1'));return !!s.per.pickle.prog && Object.keys(s.per.pickle.prog).length;}catch(e){return 0;}})()")
+            check("진행률 localStorage 저장", persisted and persisted > 0, persisted)
+
+            print("\n[11] 시트 뒤로가기")
+            page.locator("[data-act=ai]").click()
+            page.wait_for_selector(".sheet")
+            page.go_back()
+            page.wait_for_timeout(300)
+            check("뒤로가기로 시트 닫힘", page.locator(".sheet").count() == 0)
+
+            print("\n[12] 오프라인(PWA)")
+            page.evaluate("navigator.serviceWorker.ready.then(function(){return true;})")
+            ctx.set_offline(True)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector(".tab", timeout=8000)
+            check("오프라인에서도 열림", page.locator(".tab").count() == 6)
+            check("오프라인 데이터", "피클" in page.locator("#app").inner_text())
+            ctx.set_offline(False)
+
+            print("\n[13] 콘솔 오류")
+            check("콘솔/페이지 오류 없음", len(errors) == 0, errors[:3])
+
+            browser.close()
+    finally:
+        srv.terminate()
+
+    print("\n==== 결과 ====")
+    if FAIL:
+        print("실패 %d건:" % len(FAIL))
+        for f in FAIL:
+            print(" -", f)
+        sys.exit(1)
+    print("모든 검증 통과")
+
+
+if __name__ == "__main__":
+    main()

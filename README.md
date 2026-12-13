@@ -15,6 +15,7 @@
 - **나머지 탭(뮤즈)**: 자료를 `data/{id}.js`에 넣으면 바로 렌더링. 지금은 빈 상태 안내 화면.
 - **세트가 여러 개인 탭**: `rounds`에 세트를 늘리면 문제집·해설집에 세트 칩이 자동으로 생긴다(부이=기출/과목별 4세트, 클릭=실전 2 + 장별 8 = 10세트, 하크=모의 2 + 과목별 8 = 10세트, Cue=모의 2 + 과목별 8 = 10세트).
 - 기록·오답노트·AI 문제는 `localStorage`(`var_ins_quiz_v1`)에만 저장. Gemini 키는 기존 학습앱과 같은 `nh_risk_quiz_gemini_key_v1` 공유.
+- **AI 변형 더 풀기(v1.7)**: 즉시 채점에서 채점·해설이 뜨 뒤 하단에 `✨ AI 변형` 버튼이 생긴다(`[이전] [AI 변형] [다음 문항]`). 누르면 지금 본문(이미 AI 변형이면 그 개념)을 Gemini로 변형해 **바로 다음 자리에 끼워 넣고 이동** — 진행 표시는 `N / M+1`로 이어지고, 원래 다음 문항은 그 뒤로 밀린다. 마지막 문항에서 누르면 끝에 덧붙는다. 생성 중에는 스피너(`AI가 같은 유형의 변형 문제를 만드는 중이에요`), 키가 없으면 키 설정 시트로 안내해 저장하면 누르던 변형을 이어서 만들고, 429·실패는 토스트로 알리고 풀던 자리에 둔다(보기 섞기 폴백 없음). 변형 오답은 `p.aiBank`에 들어가 오답노트·오답 복습으로 이어진다.
 - **오답 재출제(v1.6)**: 즉시 채점에서 문제를 틀리면 **3~4문제 뒤** 같은 개념의 변형 문제가 다시 나온다. Gemini 키가 있고 설정(문제집 → 「틀린 문제 다시 내기」)이 켜져 있으면 AI가 새 변형을 만들고(생성 중 화면 표시), 키가 없거나 실패하면 같은 문제를 보기 순서만 바꿔 다시 낸다(🔀 표시). 세션 계획 문항수는 그대로 — 아직 안 본 맨 끝 문항과 자리를 바꾼다. 틀린 AI 변형은 `p.aiBank`에 보관돼 오답노트·오답 복습에서 다시 풀 수 있고, 맞히면 자동으로 빠진다.
 - 안드로이드 뒤로가기(`popstate`), 오프라인(SW), 홈 화면 설치(manifest), 360~720px 반응형.
 
@@ -43,6 +44,8 @@ tools/check_click.py   클릭 데이터 전수 점검
 tools/shots.py         모바일/폴드 뷰포트 스크린샷
 tools/test_retry.py    오답 AI 변형 재출제 검증(키 없음·키 있음 모킹·AI 오류 폴백·설정 끄기)
 tools/shots_retry.py   오답 재출제 화면 캡처 → downloads/study/var_ins_quiz_retry_*.png
+tools/test_variant.py  '✨ AI 변형' 버튼 검증(표시·생성·삽입·오답노트·키 없음·429·반응형 레이아웃)
+tools/shots_variant.py 'AI 변형' 화면 캡처 → downloads/study/var_ins_quiz_variant_*.png
 ```
 
 ## 데이터 갱신
@@ -57,6 +60,8 @@ python3 tools/check_click.py     # 클릭 데이터 전수 점검
 python3 tools/shots.py           # 스크린샷 → downloads/study/var_ins_quiz_*.png
 python3 tools/test_retry.py      # 오답 AI 변형 재출제 검증(모의 Gemini)
 python3 tools/shots_retry.py     # 오답 재출제 화면 캡처 → downloads/study/var_ins_quiz_retry_*.png
+python3 tools/test_variant.py    # '✨ AI 변형' 버튼 검증(모의 Gemini)
+python3 tools/shots_variant.py   # 'AI 변형' 화면 캡처 → downloads/study/var_ins_quiz_variant_*.png
 ```
 
 데이터를 바꾼 뒤에는 `sw.js`의 `CACHE` 버전을 올린다.

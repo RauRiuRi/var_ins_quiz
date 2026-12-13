@@ -16,7 +16,7 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v1.6';   /* v1.6: 틀린 문제를 3~4문제 뒤 AI 변형으로 다시 출제 */
+  var VERSION_TAG = 'v1.7';   /* v1.7: 퀴즈 하단 '🤖 AI 변형' — 같은 문제를 AI 변형으로 한 번 더 */
   var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
 
   /* ---------------------------------------------------------------- 도구 */
@@ -594,13 +594,17 @@
       '<div class="opts" style="--ac:' + a.a1 + ';--ac2:' + a.a2 + '">' + opts + '</div>' + fb + '</div>';
 
     var last = SESS.i >= SESS.questions.length - 1;
+    var canVar = picked != null;      /* 채점·해설이 뜬 뒤에만 같은 문제 AI 변형 버튼 */
     var foot = '';
     if (SESS.mode === 'instant') {
       foot = '<div class="row">' +
-        (SESS.i > 0 ? '<button class="btn ghost" style="width:104px" data-act="prev">' + icon('left', 17) + '이전</button>' : '') +
+        (SESS.i > 0 ? '<button class="btn ghost qprev" data-act="prev">' + icon('left', 17) + '이전</button>' : '') +
+        (canVar ? '<button class="btn soft aivar" style="--ac:' + a.a1 + '" data-act="ai-same" aria-label="같은 문제를 AI 변형으로 한 번 더 풀기">' +
+          icon('sparkle', 16) + '<span>AI 변형</span></button>' : '') +
         '<button class="btn primary grow" data-act="next"' + (picked == null ? ' disabled' : '') + '>' +
         (last ? '결과 보기' : '다음 문항') + icon('arrow', 17) + '</button></div>' +
-        (picked == null ? '<p class="hint">보기를 고르면 바로 채점돼요</p>' : '');
+        (picked == null ? '<p class="hint">보기를 고르면 바로 채점돼요</p>'
+          : '<p class="hint">AI 변형을 누르면 같은 유형의 새 문제를 바로 뒤에 넣어요</p>');
     } else {
       foot = '<div class="row">' +
         (SESS.i > 0 ? '<button class="btn ghost" style="width:104px" data-act="prev">' + icon('left', 17) + '이전</button>' : '') +
@@ -612,14 +616,19 @@
     return top + prog + card + '<div class="qfoot">' + foot + '</div>';
   }
   function viewQuizLoading(a) {
+    var man = SESS.loadingKind === 'manual';
+    var total = SESS.questions.length + (man ? 1 : 0);
     var top = '<div class="qtop">' +
       '<button class="iconbtn" data-act="quiz-close" aria-label="닫기">' + icon('x', 20) + '</button>' +
-      '<div class="qt"><b>' + esc(SESS.title) + '</b><span>' + Math.min(SESS.i + 2, SESS.questions.length) + ' / ' + SESS.questions.length + ' · 오답 재출제</span></div>' +
+      '<div class="qt"><b>' + esc(SESS.title) + '</b><span>' + Math.min(SESS.i + 2, total) + ' / ' + total +
+      ' · ' + (man ? 'AI 변형' : '오답 재출제') + '</span></div>' +
       '<span style="width:40px"></span></div>';
     return top + '<div class="card qcard qload">' +
       '<div class="spin"></div>' +
       '<b style="font-size:14px;display:block">' + esc(SESS.loadingMsg || 'AI가 새 변형 문제를 만들고 있어요') + '</b>' +
-      '<p class="note" style="margin-top:8px">방금 틀린 문제와 같은 개념을 다른 사례·보기로 다시 냅니다. 실패하면 같은 문제를 보기 순서만 바꿔 이어가요.</p>' +
+      '<p class="note" style="margin-top:8px">' + (man
+        ? '지금 푼 문제를 같은 유형의 새 문제로 한 번 더 냅니다. 풀던 자리는 그대로 남아 있어요.'
+        : '방금 틀린 문제와 같은 개념을 다른 사례·보기로 다시 냅니다. 실패하면 같은 문제를 보기 순서만 바꿔 이어가요.') + '</p>' +
       '</div>';
   }
   function manageTicker() {
@@ -653,11 +662,12 @@
         if (p.wrong[base] && SESS.source === 'wrong') delete p.wrong[base];
         if (q.ai) dropAiWrong(q.id);
       }
+    } else if (q.ai) {                /* AI 40문항 세트에서 만든 변형도 오답노트에는 남긴다 */
+      if (!ok) saveAiWrong(q); else dropAiWrong(q.id);
     }
     if (!ok) insertRetry(q);          /* 3~4문제 뒤 같은 개념으로 다시 출제 */
     save();
   }
-
   /* ============ 🔁 오답 재출제 (3~4문제 뒤 다시) ============
      · 틀린 순간 retry 큐에 {q, after}를 넣고, 새 문제를 한 문제 낼 때마다 after를 1씩 줄인다.
      · after가 0이 되면 그 자리에 같은 개념의 변형 문제를 끼워 넣는다(계획 문항수는 그대로 — 맨 끝 문항과 바꿔치기).
@@ -718,6 +728,63 @@
       var msg = (err && err.message) || 'AI 변형을 만들지 못했어요';
       if (placeRetry(builtinVariant(seed), at)) toast(msg + ' — 보기 순서만 바꿔 다시 냈어요');
     });
+    return true;
+  }
+  /* ============ 🤖 같은 문제 AI 변형 — 버튼으로 한 번 더 ============
+     · 채점·해설이 뜬 문항에서 누르면 그 문항(이미 AI 변형이어도 그 개념)을 Gemini로 변형해
+       바로 다음 자리에 넣고 이동한다. 계획 문항수도 1 늘려 진행 표시가 자연스럽게 이어진다.
+     · 키가 없으면 조용한 폴백 없이 키 설정 시트로 안내하고, 실패·429는 토스트로 알리고 풀던 자리에 둔다. */
+  function manualVariant() {
+    if (!SESS || SESS.loading) return;
+    var q = sessionQ(SESS.i);
+    if (!q) return;
+    if (SESS.mode !== 'instant') { toast('즉시 채점에서만 쓸 수 있어요'); return; }
+    if (SESS.answers[q.id] == null) { toast('보기를 먼저 골라 주세요'); return; }
+    if (!aiKey()) {
+      toast('Gemini 키를 넣으면 같은 문제의 AI 변형을 만들 수 있어요');
+      AI40 = { busy: false, aid: SESS.aid, got: [], phase: '', err: '', needKey: true, from: 'variant' };
+      V.sheet = { type: 'ai' };
+      pushView(); drawSheet();
+      return;
+    }
+    var tok = (SESS.tok = (SESS.tok || 0) + 1);
+    SESS.loading = true;
+    SESS.loadingKind = 'manual';
+    SESS.loadingMsg = 'AI가 같은 유형의 변형 문제를 만드는 중이에요';
+    P(SESS.aid).session = SESS;
+    save();
+    renderQuizOnly();
+    window.scrollTo(0, 0);
+    aiVariant(q).then(function (v) {
+      if (!SESS || SESS.tok !== tok || !SESS.loading) return;
+      insertManualVariant(v);
+    }).catch(function (err) {
+      if (!SESS || SESS.tok !== tok || !SESS.loading) return;
+      SESS.loading = false;
+      SESS.loadingKind = '';
+      P(SESS.aid).session = SESS;
+      save();
+      renderQuizOnly();
+      window.scrollTo(0, 0);
+      toast(((err && err.message) || 'AI 변형을 만들지 못했어요') + ' — 잠시 뒤 다시 눌러 주세요');
+    });
+  }
+  function insertManualVariant(v) {
+    if (!SESS || !v) return false;
+    var at = SESS.i + 1;
+    var oldMax = SESS.maxI || 0;
+    SESS.questions.splice(at, 0, v);
+    delete SESS.answers[v.id];
+    SESS.planLen = (SESS.planLen || SESS.questions.length - 1) + 1;   /* 계획 문항수도 1 늘린다 */
+    SESS.maxI = (at <= oldMax) ? oldMax + 1 : at;
+    SESS.i = at;
+    SESS.loading = false;
+    SESS.loadingKind = '';
+    P(SESS.aid).session = SESS;
+    save();
+    renderQuizOnly();
+    window.scrollTo(0, 0);
+    toast('🤖 같은 문제의 AI 변형을 바로 뒤에 넣었어요');
     return true;
   }
   function finishSession(auto) {
@@ -959,7 +1026,8 @@
     var aid = AI40.aid || V.aid;
     var a = A(aid);
     var p = P(aid);
-    var head = '<h3>' + icon('sparkle', 17) + 'AI 새 40문항</h3>';
+    var fromVar = AI40.from === 'variant';
+    var head = '<h3>' + icon('sparkle', 17) + (fromVar && !aiKey() ? 'AI 변형 · Gemini 키 설정' : 'AI 새 40문항') + '</h3>';
 
     if (AI40.busy) {
       var pct = Math.min(100, Math.round(AI40.got.length / 40 * 100));
@@ -978,11 +1046,13 @@
         '<p class="note">잠시 뒤 다시 시도하면 새로 만들어요. 계속 안 되면 API 키와 무료 사용량을 확인해 주세요.</p>';
     }
     if (!aiKey()) {
-      return head + '<p class="sub">Gemini API 키를 한 번만 넣으면, ' + esc(a.name) + ' 요약본을 읽고 <b>실제 시험과 같은 새 40문항</b>을 만들어 줘요. 예전 학습앱에 넣어 둔 키가 있으면 자동으로 잡혀요.</p>' +
+      return head + '<p class="sub">' + (fromVar
+        ? 'Gemini API 키를 한 번만 넣으면 지금 푸는 문제를 <b>같은 유형의 변형 문제</b>로 한 번 더 만들어 줘요. 키를 저장하면 바로 이어서 만들어요.'
+        : 'Gemini API 키를 한 번만 넣으면, ' + esc(a.name) + ' 요약본을 읽고 <b>실제 시험과 같은 새 40문항</b>을 만들어 줘요. 예전 학습앱에 넣어 둔 키가 있으면 자동으로 잡혀요.') + '</p>' +
         '<div class="keybox"><input class="key" id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza... (Gemini API 키)" aria-label="Gemini API 키">' +
         '<button class="btn primary" style="min-height:46px" data-act="ai-save-key">저장</button></div>' +
         '<p class="note">키는 이 폰의 저장소에만 남고 서버로 보내지 않아요. 무료 한도는 Gemini 계정 기준이에요.</p>' +
-        aiWrongRow(a) +
+        (fromVar ? '' : aiWrongRow(a)) +
         '<div class="row" style="margin-top:16px"><button class="btn ghost grow" data-act="sheet-close">닫기</button></div>';
     }
     if (AI40.got.length) {
@@ -1630,14 +1700,21 @@
         render({ keepScroll: true });
         break;
       }
+      case 'ai-same':
+        manualVariant();
+        break;
       case 'ai-save-key': {
         var inp = $('#aiKeyInput');
         var val = inp ? inp.value.trim() : '';
         if (val.length < 20) { toast('API 키를 확인해 주세요'); break; }
         if (!setAiKey(val)) { toast('키를 저장하지 못했어요'); break; }
         toast('키를 저장했어요');
-        AI40 = { busy: false, aid: aid, got: [], phase: '', err: '' };
-        drawSheet();
+        var wasVar = AI40.from === 'variant';
+        AI40 = { busy: false, aid: aid, got: [], phase: '', err: '', from: wasVar ? 'variant' : '' };
+        if (wasVar && SESS && V.screen === 'quiz') {
+          closeSheet();
+          setTimeout(function () { manualVariant(); }, 140);   /* 키를 넣으면 누르던 변형을 바로 만든다 */
+        } else drawSheet();
         break;
       }
       case 'ai-run':

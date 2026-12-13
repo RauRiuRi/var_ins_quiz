@@ -424,6 +424,51 @@ def main():
             check("8 화면 오류 없음", not errors, errors[:3])
             ctx.close()
 
+            # ---------- 9) AI 40문항 세트에서도 버튼·오답 보관 ----------
+            print("\n[9] AI 세트에서 AI 변형")
+            ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="ko-KR")
+            page = ctx.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
+            page.route("**/generativelanguage.googleapis.com/**", variant_json(0))
+            page.goto(base, wait_until="networkidle")
+            page.evaluate("(k) => localStorage.setItem('nh_risk_quiz_gemini_key_v1', k)", KEY)
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector(".tabs .tab")
+            page.evaluate("""() => {
+                const raw = localStorage.getItem('var_ins_quiz_v1');
+                const s = raw ? JSON.parse(raw) : { ver: 2, per: {}, settings: {} };
+                s.per = s.per || {};
+                s.per.pickle = s.per.pickle || {};
+                s.per.pickle.session = {
+                    aid: 'pickle', title: 'AI 새 40문항', mode: 'instant', source: 'ai',
+                    questions: [1, 2, 3].map(i => ({ id: 'ai40-' + i, area: '제3장', type: 'choice', round: 'ai',
+                        stem: 'AI 세트 문항 ' + i + ' — 변액보험 운용 방식으로 옳은 것은?',
+                        opts: ['매일 평가한다', '매월 평가한다', '만기 평가한다', '평가 안 한다'],
+                        ans: 0, exp: 'AI 세트 해설 ' + i + ' — 매일 평가합니다.' })),
+                    i: 0, answers: {}, startedAt: Date.now(), limitSec: 0, submitted: false,
+                    retry: [], planLen: 3, maxI: 0, loading: false, tok: 0
+                };
+                localStorage.setItem('var_ins_quiz_v1', JSON.stringify(s));
+            }""")
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector(".tab")
+            page.locator("[data-act=sub][data-sub=questions]").click()
+            page.wait_for_timeout(250)
+            page.locator("[data-act=resume]").click()
+            page.wait_for_selector(".qcard")
+            check("AI 세트 진입", "AI 생성" in page.locator(".qmeta").inner_text())
+            answer(page, correct=True)
+            check("AI 세트에도 AI 변형 버튼", page.locator("[data-act=ai-same]").count() == 1)
+            page.locator("[data-act=ai-same]").click()
+            st = wait_sess(page, lambda s: s["i"] == 1 and s["q"].get("ai") is True)
+            check("AI 세트에도 삽입·이동", bool(st), st and st["i"])
+            answer(page, correct=False)
+            st2 = sess(page)
+            check("AI 세트 변형 오답도 오답노트에 보관", st2["bank"] == 1, st2["bank"])
+            check("9 화면 오류 없음", not errors, errors[:3])
+            ctx.close()
+
             b.close()
     finally:
         srv.terminate()

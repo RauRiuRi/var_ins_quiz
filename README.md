@@ -15,6 +15,7 @@
 - **나머지 탭(뮤즈)**: 자료를 `data/{id}.js`에 넣으면 바로 렌더링. 지금은 빈 상태 안내 화면.
 - **세트가 여러 개인 탭**: `rounds`에 세트를 늘리면 문제집·해설집에 세트 칩이 자동으로 생긴다(부이=기출/과목별 4세트, 클릭=실전 2 + 장별 8 = 10세트, 하크=모의 2 + 과목별 8 = 10세트, Cue=모의 2 + 과목별 8 = 10세트).
 - 기록·오답노트·AI 문제는 `localStorage`(`var_ins_quiz_v1`)에만 저장. Gemini 키는 기존 학습앱과 같은 `nh_risk_quiz_gemini_key_v1` 공유.
+- **오답 재출제(v1.6)**: 즉시 채점에서 문제를 틀리면 **3~4문제 뒤** 같은 개념의 변형 문제가 다시 나온다. Gemini 키가 있고 설정(문제집 → 「틀린 문제 다시 내기」)이 켜져 있으면 AI가 새 변형을 만들고(생성 중 화면 표시), 키가 없거나 실패하면 같은 문제를 보기 순서만 바꿔 다시 낸다(🔀 표시). 세션 계획 문항수는 그대로 — 아직 안 본 맨 끝 문항과 자리를 바꾼다. 틀린 AI 변형은 `p.aiBank`에 보관돼 오답노트·오답 복습에서 다시 풀 수 있고, 맞히면 자동으로 빠진다.
 - 안드로이드 뒤로가기(`popstate`), 오프라인(SW), 홈 화면 설치(manifest), 360~720px 반응형.
 
 ## 파일
@@ -40,6 +41,8 @@ tools/parse_click_pdf.py  클릭 문제 PDF 4종 → tools/click_q.json (정답�
 tools/build_click.py   클릭 원본(click_q + click_summary) → data/click.js
 tools/check_click.py   클릭 데이터 전수 점검
 tools/shots.py         모바일/폴드 뷰포트 스크린샷
+tools/test_retry.py    오답 AI 변형 재출제 검증(키 없음·키 있음 모킹·AI 오류 폴백·설정 끄기)
+tools/shots_retry.py   오답 재출제 화면 캡처 → downloads/study/var_ins_quiz_retry_*.png
 ```
 
 ## 데이터 갱신
@@ -52,6 +55,8 @@ python3 tools/parse_click_pdf.py # 클릭 문제 PDF → tools/click_q.json
 python3 tools/build_click.py     # 클릭 원본 JSON → data/click.js
 python3 tools/check_click.py     # 클릭 데이터 전수 점검
 python3 tools/shots.py           # 스크린샷 → downloads/study/var_ins_quiz_*.png
+python3 tools/test_retry.py      # 오답 AI 변형 재출제 검증(모의 Gemini)
+python3 tools/shots_retry.py     # 오답 재출제 화면 캡처 → downloads/study/var_ins_quiz_retry_*.png
 ```
 
 데이터를 바꾼 뒤에는 `sw.js`의 `CACHE` 버전을 올린다.

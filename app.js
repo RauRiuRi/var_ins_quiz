@@ -16,7 +16,7 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v1.5';
+  var VERSION_TAG = 'v1.6';   /* v1.6: 틀린 문제를 3~4문제 뒤 AI 변형으로 다시 출제 */
   var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
 
   /* ---------------------------------------------------------------- 도구 */
@@ -119,7 +119,7 @@
   function typeLabel(q) { return q.type === 'ox' || q.opts.length === 2 ? 'O/X' : '4지선다'; }
 
   /* ---------------------------------------------------------------- 저장 */
-  function blankState() { return { v: STATE_V, aid: 'pickle', sub: {}, per: {}, model: '' }; }
+  function blankState() { return { v: STATE_V, aid: 'pickle', sub: {}, per: {}, model: '', settings: { aiWrong: true } }; }
   function loadState() {
     try {
       var raw = localStorage.getItem(LS);
@@ -131,6 +131,7 @@
       b.sub = (s.sub && typeof s.sub === 'object') ? s.sub : {};
       b.per = (s.per && typeof s.per === 'object') ? s.per : {};
       b.model = s.model || '';
+      b.settings = Object.assign({ aiWrong: true }, (s.settings && typeof s.settings === 'object') ? s.settings : {});
       if ((Number(s.v) || 1) < STATE_V) {
         /* v1 → v2 1회 마이그레이션: 저장된 '전체' 선택을 지워 첫 세트가 기본이 되게 한다 */
         Object.keys(b.per).forEach(function (k) {
@@ -159,6 +160,7 @@
     if (!p.prog) p.prog = {};
     if (!p.wrong) p.wrong = {};
     if (!p.history) p.history = [];
+    if (!p.aiBank || typeof p.aiBank !== 'object') p.aiBank = {};
     if (!p.ui) p.ui = {};
     if (!p.ui.round || !roundOk(aid, p.ui.round)) p.ui.round = firstRound(aid);
     if (!p.ui.area) p.ui.area = 'all';
@@ -177,6 +179,7 @@
   var ticker = null;
   var EXPQ = {};        /* 해설집 검색어 (탭별) */
   var EXPOPEN = {};     /* 해설집 펼친 문항 */
+  var WRONGMORE = {};   /* 오답노트에서 해설 펼친 문항 */
   var AI40 = { busy: false, aid: '', got: [], phase: '', err: '', needKey: false };
 
   function snap() {
@@ -248,7 +251,7 @@
     var d = D(aid), p = P(aid);
     var nSum = d.summary.length, nQ = d.questions.length, nWrong = Object.keys(p.wrong).filter(function (id) {
       return d.questions.some(function (q) { return q.id === id; });
-    }).length;
+    }).length + aiWrongCount(p);
     var items = [
       { id: 'summary', label: '요약본', n: nSum, ic: 'book' },
       { id: 'questions', label: '문제집', n: nQ, ic: 'list' },
@@ -338,6 +341,7 @@
     Object.keys(p.wrong).forEach(function (id) {
       if (d.questions.some(function (q) { return q.id === id; })) wrong++;
     });
+    wrong += aiWrongCount(p);        /* 🤖 AI 변형 오답도 오답노트 숫자에 더한다 */
     return { n: d.questions.length, learned: learned, ok: ok, acc: learned ? Math.round(ok / learned * 100) : 0, wrong: wrong };
   }
   function roundCount(aid, round) {
@@ -426,6 +430,17 @@
       '<span>' + (st.wrong ? st.wrong + '문항 다시 풀기' : '틀린 문항이 없어요') + '</span></span></button>' +
       '</div>';
 
+    /* 🔁 오답 재출제 설정 줄 — 누르면 AI 새 40문항 화면(키·설정)으로 간다 */
+    var retryRow = '<button class="retryrow" data-act="retry-cfg" style="--ac:' + a.a1 + ';--ac2:' + a.a2 + '" aria-label="오답 재출제 설정">' +
+      '<span class="ri">' + icon('refresh', 16) + '</span>' +
+      '<span class="grow"><b>틀린 문제 다시 내기</b><span>' +
+      (aiKey()
+        ? (aiWrongOn() ? '틀리면 3~4문제 뒤 AI 변형으로 다시 나와요' : '꺼져 있어요 — 눌러서 켜기')
+        : '키를 넣으면 AI 변형, 없으면 같은 문제로 다시 나와요') +
+      '</span></span>' +
+      '<span class="state' + (aiKey() && aiWrongOn() ? ' on' : '') + '">' +
+      (aiKey() ? (aiWrongOn() ? 'ON' : 'OFF') : '설정') + '</span></button>';
+
     var hist = '';
     if (p.history.length) {
       hist = '<div class="card hist" style="margin-top:10px"><div class="sec-hd" style="margin:2px 0 4px"><h3>최근 기록</h3>' +
@@ -437,7 +452,7 @@
         }).join('') + '</div>';
     }
 
-    return resume + stats + setup + util + hist;
+    return resume + stats + setup + util + retryRow + hist;
   }
   function statBox(v, label) { return '<div class="s"><b>' + v + '</b><span>' + esc(label) + '</span></div>'; }
   function chip(label, n, on, act, val) {
@@ -492,7 +507,9 @@
     SESS = {
       aid: aid, title: title, mode: mode, source: source || 'round',
       questions: JSON.parse(JSON.stringify(questions)), i: 0, answers: {},
-      startedAt: Date.now(), limitSec: mode === 'mock' ? (EX.minutes || 60) * 60 : 0, submitted: false
+      startedAt: Date.now(), limitSec: mode === 'mock' ? (EX.minutes || 60) * 60 : 0, submitted: false,
+      /* 🔁 오답 재출제: retry=[{q, after}] · planLen=계획 문항수 · maxI=가장 멀리 간 번호 · loading=AI 생성 중 */
+      retry: [], planLen: questions.length, maxI: 0, loading: false, tok: 0
     };
     p.session = SESS;
     save();
@@ -517,6 +534,7 @@
   function viewQuiz() {
     if (!SESS) return viewMain();
     var a = A(SESS.aid);
+    if (SESS.loading) return viewQuizLoading(a);
     var q = sessionQ(SESS.i);
     if (!q) { return viewMain(); }
     var picked = SESS.answers[q.id];
@@ -540,6 +558,8 @@
       '<span class="badge">' + typeLabel(q) + '</span>' +
       (SESS.source === 'ai' ? '<span class="badge ac" style="--ac:' + a.a1 + '">AI 생성</span>' : '') +
       (SESS.source === 'wrong' ? '<span class="badge warn">오답 복습</span>' : '') +
+      (q.ai ? '<span class="badge ac" style="--ac:' + a.a1 + '">🤖 AI 변형</span>' : '') +
+      (q.builtin ? '<span class="badge warn">🔀 오답 재출제</span>' : '') +
       '</div>';
 
     var opts = q.opts.map(function (o, k) {
@@ -560,10 +580,13 @@
     var fb = '';
     if (lock) {
       var ok = picked === q.ans;
+      var reNote = (!ok && SESS.mode === 'instant' && SESS.i < SESS.questions.length - 1)
+        ? '<div class="rt">' + (q.ai || q.builtin ? '같은 개념으로 한 번 더 나와요' : '3~4문제 뒤 같은 개념의 변형 문제로 다시 나와요') + '</div>'
+        : '';
       fb = '<div class="fback ' + (ok ? 'ok' : 'no') + '">' +
         '<div class="fh">' + icon(ok ? 'check' : 'x', 17) +
         (ok ? '정답이에요' : '정답은 ' + (isOx ? (q.ans === 0 ? 'O' : 'X') : (q.ans + 1) + '번')) + '</div>' +
-        '<div class="fb">' + rich(q.exp) + '</div></div>';
+        '<div class="fb">' + rich(q.exp) + reNote + '</div></div>';
     }
 
     var card = '<div class="card qcard" style="--ac:' + a.a1 + '">' +
@@ -588,6 +611,17 @@
     }
     return top + prog + card + '<div class="qfoot">' + foot + '</div>';
   }
+  function viewQuizLoading(a) {
+    var top = '<div class="qtop">' +
+      '<button class="iconbtn" data-act="quiz-close" aria-label="닫기">' + icon('x', 20) + '</button>' +
+      '<div class="qt"><b>' + esc(SESS.title) + '</b><span>' + Math.min(SESS.i + 2, SESS.questions.length) + ' / ' + SESS.questions.length + ' · 오답 재출제</span></div>' +
+      '<span style="width:40px"></span></div>';
+    return top + '<div class="card qcard qload">' +
+      '<div class="spin"></div>' +
+      '<b style="font-size:14px;display:block">' + esc(SESS.loadingMsg || 'AI가 새 변형 문제를 만들고 있어요') + '</b>' +
+      '<p class="note" style="margin-top:8px">방금 틀린 문제와 같은 개념을 다른 사례·보기로 다시 냅니다. 실패하면 같은 문제를 보기 순서만 바꿔 이어가요.</p>' +
+      '</div>';
+  }
   function manageTicker() {
     if (ticker) { clearInterval(ticker); ticker = null; }
     if (!(V.screen === 'quiz' && SESS && SESS.mode === 'mock' && !SESS.submitted)) return;
@@ -606,17 +640,85 @@
     }, 1000);
   }
   function recordAnswer(q, choice) {
-    if (SESS && SESS.source === 'ai') return;   /* AI 세트는 매번 새 문제라 기록을 남기지 않음 */
     var p = P(SESS.aid);
     var ok = choice === q.ans;
-    var prev = p.prog[q.id] || {};
-    p.prog[q.id] = { ok: ok, ts: Date.now(), n: (prev.n || 0) + 1 };
-    if (!ok) {
-      p.wrong[q.id] = { n: ((p.wrong[q.id] || {}).n || 0) + 1, ts: Date.now() };
-    } else if (SESS.source === 'wrong') {
-      delete p.wrong[q.id];
+    var base = q.baseId || q.id;      /* AI 변형·재출제 문항의 진도는 원본 문항 id에 기록한다 */
+    if (SESS.source !== 'ai') {       /* AI 세트는 매번 새 문제라 기록을 남기지 않음 */
+      var prev = p.prog[base] || {};
+      p.prog[base] = { ok: ok, ts: Date.now(), n: (prev.n || 0) + 1 };
+      if (!ok) {
+        p.wrong[base] = { n: ((p.wrong[base] || {}).n || 0) + 1, ts: Date.now() };
+        if (q.ai) saveAiWrong(q);     /* AI 변형 오답은 문항 자체를 보관해 오답노트에서 다시 푼다 */
+      } else {
+        if (p.wrong[base] && SESS.source === 'wrong') delete p.wrong[base];
+        if (q.ai) dropAiWrong(q.id);
+      }
     }
+    if (!ok) insertRetry(q);          /* 3~4문제 뒤 같은 개념으로 다시 출제 */
     save();
+  }
+
+  /* ============ 🔁 오답 재출제 (3~4문제 뒤 다시) ============
+     · 틀린 순간 retry 큐에 {q, after}를 넣고, 새 문제를 한 문제 낼 때마다 after를 1씩 줄인다.
+     · after가 0이 되면 그 자리에 같은 개념의 변형 문제를 끼워 넣는다(계획 문항수는 그대로 — 맨 끝 문항과 바꿔치기).
+     · Gemini 키가 있고 설정이 켜져 있으면 새 AI 변형을 만들고, 없거나 실패하면 같은 문제를 보기 순서만 바꿔 다시 낸다. */
+  function insertRetry(q) {
+    if (!SESS || SESS.mode !== 'instant' || SESS.loading) return;
+    if (!SESS.retry) SESS.retry = [];
+    if (SESS.retry.length >= 3) return;                     /* 한 세션에 대기 항목은 3개까지 */
+    SESS.retry.push({ q: JSON.parse(JSON.stringify(q)), after: 3 + (Math.random() < 0.5 ? 0 : 1) });
+  }
+  function dueRetry() {
+    if (!SESS || !SESS.retry || !SESS.retry.length) return null;
+    SESS.retry.forEach(function (e) { e.after -= 1; });
+    for (var i = 0; i < SESS.retry.length; i++) {
+      if (SESS.retry[i].after <= 0) return SESS.retry.splice(i, 1)[0];
+    }
+    return null;
+  }
+  /* 만들어진 변형 문항을 지금 문항 바로 뒤(제자리)에 끼워 넣고 그 문항으로 이동 */
+  function placeRetry(q, at) {
+    if (!SESS || !q) return false;
+    if (at >= SESS.questions.length) { SESS.loading = false; renderQuizOnly(); return false; }
+    q.retry = true;
+    SESS.questions.splice(at, 0, q);
+    if (SESS.questions.length > (SESS.planLen || SESS.questions.length - 1)) {
+      SESS.questions.splice(SESS.questions.length - 1, 1);  /* 계획 문항수 유지 — 아직 안 푼 맨 끝 문항과 교체 */
+    }
+    delete SESS.answers[q.id];
+    SESS.loading = false;
+    SESS.i = at;
+    SESS.maxI = Math.max(SESS.maxI || 0, at);
+    P(SESS.aid).session = SESS;
+    save();
+    renderQuizOnly();
+    window.scrollTo(0, 0);
+    return true;
+  }
+  function serveRetry(entry) {
+    if (!SESS || !entry || !entry.q) return false;
+    var at = SESS.i + 1;
+    if (at >= SESS.questions.length) { toast('세션 맨 끝이라 다시 낼 자리가 없어요'); return true; }
+    var seed = entry.q;
+    var wantAi = aiWrongOn() && !!aiKey() && SESS.source !== 'ai';
+    if (!wantAi) { placeRetry(builtinVariant(seed), at); return true; }
+    var tok = (SESS.tok = (SESS.tok || 0) + 1);
+    SESS.loading = true;
+    SESS.loadingMsg = 'AI가 틀린 문제를 새 변형으로 만드는 중이에요';
+    P(SESS.aid).session = SESS;
+    save();
+    renderQuizOnly();
+    window.scrollTo(0, 0);
+    aiVariant(seed).then(function (v) {
+      if (!SESS || SESS.tok !== tok || !SESS.loading) return;
+      if (placeRetry(v, at)) toast('🤖 틀린 문제를 AI 변형으로 다시 냈어요');
+    }).catch(function (err) {
+      if (!SESS || SESS.tok !== tok || !SESS.loading) return;
+      SESS.loading = false;
+      var msg = (err && err.message) || 'AI 변형을 만들지 못했어요';
+      if (placeRetry(builtinVariant(seed), at)) toast(msg + ' — 보기 순서만 바꿔 다시 냈어요');
+    });
+    return true;
   }
   function finishSession(auto) {
     if (!SESS) return;
@@ -633,7 +735,7 @@
     });
     var score = total ? Math.round(correct / total * 100) : 0;
     var wrong = sess.questions.filter(function (q) { return sess.answers[q.id] !== q.ans; }).map(function (q) {
-      return { id: q.id, stem: q.stem, area: q.area, answer: q.ans, opts: q.opts, exp: q.exp, picked: sess.answers[q.id] };
+      return { id: q.id, baseId: q.baseId || '', ai: !!q.ai, stem: q.stem, area: q.area, answer: q.ans, opts: q.opts, exp: q.exp, picked: sess.answers[q.id] };
     });
     var elapsed = Math.min(sess.limitSec || 0, Math.floor((Date.now() - sess.startedAt) / 1000)) || Math.floor((Date.now() - sess.startedAt) / 1000);
     var partArr = ORDER.filter(function (a) { return parts[a]; }).map(function (a) { return parts[a]; });
@@ -704,32 +806,58 @@
   }
 
   /* ---------------------------------------------------------------- 오답노트 */
+  /* 오답노트 한 줄 목록 — 일반 오답 + 🤖 AI 변형 오답(aiBank) */
+  function wrongPool(aid) {
+    var d = D(aid), p = P(aid), out = [];
+    Object.keys(p.wrong).forEach(function (id) {
+      var q = d.questions.filter(function (x) { return x.id === id; })[0];
+      if (q) out.push({ q: q, w: p.wrong[id] || {}, ai: false });
+    });
+    Object.keys(p.aiBank || {}).forEach(function (id) {
+      var r = p.aiBank[id];
+      if (!r || !r.q) return;
+      out.push({ q: r.q, w: { n: r.n || 1 }, ai: true });
+    });
+    return out;
+  }
+  function wrongAnswerText(q) {
+    return q.opts.length === 2 ? (q.ans === 0 ? 'O' : 'X') : (q.ans + 1) + '. ' + q.opts[q.ans];
+  }
   function viewWrong() {
-    var aid = V.aid, d = D(aid), p = P(aid), a = A(aid);
-    var ids = Object.keys(p.wrong).filter(function (id) { return d.questions.some(function (q) { return q.id === id; }); });
-    var qs = ids.map(function (id) { return d.questions.filter(function (q) { return q.id === id; })[0]; });
+    var aid = V.aid, a = A(aid);
+    var items = wrongPool(aid);
     var head = '<div class="qtop"><button class="iconbtn" data-act="back" aria-label="뒤로">' + icon('left', 20) + '</button>' +
-      '<div class="qt"><b>오답노트</b><span>' + esc(a.name) + ' · ' + qs.length + '문항</span></div>' +
+      '<div class="qt"><b>오답노트</b><span>' + esc(a.name) + ' · ' + items.length + '문항' + (aiWrongCount(P(aid)) ? ' (AI 변형 ' + aiWrongCount(P(aid)) + ')' : '') + '</span></div>' +
       '<span style="width:40px"></span></div>';
 
-    if (!qs.length) {
+    if (!items.length) {
       return head + '<div class="card empty" style="--ac:' + a.a1 + ';--ac2:' + a.a2 + '">' +
         '<div class="ea">' + icon('check', 30) + '</div><h2>오답이 없어요</h2>' +
         '<p>틀린 문항이 생기면 여기에 자동으로 모여요.</p></div>';
     }
-    var body = qs.map(function (q) {
-      var w = p.wrong[q.id] || {};
-      return '<div class="card" style="padding:13px 14px;margin-bottom:8px">' +
+    var body = items.map(function (it) {
+      var q = it.q, w = it.w || {};
+      var open = !!WRONGMORE[q.id];
+      var expHtml = open ? '<div class="wexp">' +
+        q.opts.map(function (o, k) {
+          return '<div class="opt' + (k === q.ans ? ' ok' : ' dim') + '"><span class="ob">' +
+            (q.opts.length === 2 ? (k === 0 ? 'O' : 'X') : CIRC[k]) + '</span><span class="ot">' + rich(o) + '</span></div>';
+        }).join('') +
+        '<div class="ansline">정답 <b>' + esc(wrongAnswerText(q)) + '</b></div>' +
+        '<div class="expbox">' + rich(q.exp) + '</div></div>' : '';
+      return '<div class="card" style="padding:13px 14px;margin-bottom:8px" data-wid="' + esc(q.id) + '">' +
         '<div class="qmeta" style="margin:0 0 6px"><span class="badge">' + esc(areaFull(q.area)) + '</span>' +
-        '<span class="badge">' + typeLabel(q) + '</span>' + (w.n ? '<span class="badge warn">' + w.n + '번 틀림</span>' : '') + '</div>' +
-        '<b style="font-size:13.5px;line-height:1.55">' + rich(q.stem) + '</b>' +
+        '<span class="badge">' + typeLabel(q) + '</span>' +
+        (it.ai ? '<span class="badge ac" style="--ac:' + a.a1 + '">🤖 AI 변형</span>' : '') +
+        (w.n ? '<span class="badge warn">' + w.n + '번 틀림</span>' : '') + '</div>' +
+        '<b style="font-size:13.5px;line-height:1.55">' + rich(q.stem) + '</b>' + expHtml +
         '<div class="row" style="margin-top:9px;gap:6px">' +
-        '<button class="chip" data-act="wrong-open" data-id="' + esc(q.id) + '">해설 보기</button>' +
-        '<button class="chip" data-act="wrong-remove" data-id="' + esc(q.id) + '">' + icon('trash', 13) + '빼기</button>' +
+        '<button class="chip" data-act="' + (it.ai ? 'wrong-exp' : 'wrong-open') + '" data-id="' + esc(q.id) + '">해설 보기</button>' +
+        '<button class="chip" data-act="wrong-remove" data-id="' + esc(q.id) + '"' + (it.ai ? ' data-ai="1"' : '') + '>' + icon('trash', 13) + '빼기</button>' +
         '</div></div>';
     }).join('');
     var foot = '<div class="qfoot"><button class="btn primary block" data-act="wrong-start">' +
-      icon('play', 17) + qs.length + '문항 다시 풀기</button></div>';
+      icon('play', 17) + items.length + '문항 다시 풀기</button></div>';
     return head + '<div class="sec-hd" style="margin-top:0"><h3>틀린 문항</h3><span class="tiny muted">맞히면 자동으로 빠져요</span></div>' +
       body + foot;
   }
@@ -820,6 +948,13 @@
   function setAiKey(k) { try { localStorage.setItem(AI_KEY_LS, String(k || '').trim()); return true; } catch (e) { return false; } }
   function maskKey(k) { var s = String(k || ''); return s.length >= 8 ? '••••' + s.slice(-4) : '••••'; }
 
+  function aiWrongRow(a) {
+    var on = aiWrongOn();
+    return '<div class="tglrow">' +
+      '<div class="grow"><b>틀린 문제를 3~4문제 뒤 다시 내기</b>' +
+      '<span>키가 있으면 같은 개념의 <b>AI 변형</b>으로, 없거나 실패하면 같은 문제를 보기 순서만 바꿔 다시 내요.</span></div>' +
+      '<button class="tgl' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-act="ai-wrong" aria-label="오답 AI 변형 재출제" style="--ac:' + a.a1 + '"><i></i></button></div>';
+  }
   function aiSheetHtml() {
     var aid = AI40.aid || V.aid;
     var a = A(aid);
@@ -847,6 +982,7 @@
         '<div class="keybox"><input class="key" id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza... (Gemini API 키)" aria-label="Gemini API 키">' +
         '<button class="btn primary" style="min-height:46px" data-act="ai-save-key">저장</button></div>' +
         '<p class="note">키는 이 폰의 저장소에만 남고 서버로 보내지 않아요. 무료 한도는 Gemini 계정 기준이에요.</p>' +
+        aiWrongRow(a) +
         '<div class="row" style="margin-top:16px"><button class="btn ghost grow" data-act="sheet-close">닫기</button></div>';
     }
     if (AI40.got.length) {
@@ -864,6 +1000,7 @@
       '<div style="height:' + (old ? 10 : 2) + 'px"></div>' +
       '<button class="btn accent block" style="--ac:' + a.a1 + '" data-act="ai-run">' + icon('sparkle', 17) + '새 40문항 만들기</button>' +
       '<p class="note">키 ' + esc(maskKey(aiKey())) + ' 사용 중 · 1회 만들면 무료 한도를 조금 써요. 같은 주제라도 매번 새 문제가 나와요.</p>' +
+      aiWrongRow(a) +
       '<div style="height:6px"></div>' +
       '<button class="btn ghost block" data-act="sheet-close">닫기</button>';
   }
@@ -1023,6 +1160,137 @@
       }
     };
   }
+  /* ------------------------------------------------ 🤖 오답 → AI 변형 (한 문제씩) */
+  function aiWrongOn() { return !(S.settings && S.settings.aiWrong === false); }
+
+  function aiVariantPrompt(seed) {
+    var optText = (seed.opts || []).map(function (o, i) { return (i + 1) + ') ' + plain(o); }).join('\n');
+    return [
+      '아래 기존 문항과 같은 개념을, 다른 사례·수치·보기 함정으로 묻는 새 문제 1개를 만드세요.',
+      '',
+      '[과목] ' + areaFull(seed.area),
+      '[기존 문제] ' + plain(seed.stem),
+      '[기존 보기]',
+      optText,
+      '[기존 정답] ' + (seed.ans + 1) + '번) ' + plain(seed.opts[seed.ans]),
+      '[기존 해설] ' + plain(seed.exp),
+      '',
+      '규칙:',
+      '- 생명보험협회 「변액보험 판매자격시험(IBT)」 스타일의 한국어 문제.',
+      '- type은 "choice"(4지선다) 또는 "ox". 기존과 다른 유형이어도 좋다.',
+      '- choice면 options는 정확히 4개, answer는 정답 보기의 0부터 시작하는 번호(0~3).',
+      '- ox면 options는 ["O (그렇다)","X (아니다)"], answer는 0(O) 또는 1(X).',
+      '- 기존 문제를 그대로 베끼지 말고 새 사례·금액·상황으로 바꿔 묻는다.',
+      '- 오답 보기는 그럴듯한 함정(숫자 바꿔치기, 용어 뒤집기, 예외 조건)으로.',
+      '- 보기 4개의 글자 수 차이를 5자 이내로 맞추고, 정답 보기가 가장 길지 않게.',
+      '- explain은 정답 근거 2~3문장. 사실관계는 2026년 기준 법령·교재에 맞춘다.',
+      '- JSON 객체 하나만 출력: {"type":"choice","stem":"...","options":["...","...","...","..."],"answer":0,"explain":"..."}'
+    ].join('\n');
+  }
+  function aiVariantBody(seed) {
+    return {
+      systemInstruction: { parts: [{ text: '당신은 변액보험 판매자격시험 출제위원입니다. 요청에 맞는 새 문제 1개만 JSON으로 만듭니다.' }] },
+      contents: [{ role: 'user', parts: [{ text: aiVariantPrompt(seed) }] }],
+      generationConfig: {
+        temperature: 0.95, topP: 0.95, maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            type: { type: 'STRING', enum: ['choice', 'ox'] },
+            stem: { type: 'STRING' },
+            options: { type: 'ARRAY', items: { type: 'STRING' } },
+            answer: { type: 'INTEGER' },
+            explain: { type: 'STRING' }
+          },
+          required: ['type', 'stem', 'options', 'answer', 'explain']
+        }
+      }
+    };
+  }
+  var AI_VAR_SEQ = 0;
+  function aiVariantFrom(obj, seed) {
+    if (!obj || typeof obj !== 'object') return null;
+    var isOx = String(obj.type || '').toLowerCase() === 'ox';
+    var stem = plain(obj.stem || obj.question || '');
+    if (stem.length < 6) return null;
+    var exp = plain(obj.explain || obj.exp || '') || plain(seed.exp || '');
+    var opts, ans;
+    if (isOx) {
+      opts = ['O (그렇다)', 'X (아니다)'];
+      var raw = obj.answer;
+      if (typeof raw === 'string') ans = /^(o|true|맞|맞다|0)$/i.test(raw.trim()) ? 0 : 1;
+      else ans = Number(raw) === 0 ? 0 : 1;
+    } else {
+      var list = (obj.options || []).map(plain).filter(Boolean);
+      if (list.length !== 4) return null;
+      opts = list;
+      var uniq = {};
+      for (var i = 0; i < opts.length; i++) {
+        var k = opts[i].replace(/\s+/g, '');
+        if (!k || uniq[k]) return null;
+        uniq[k] = 1;
+      }
+      var a = obj.answer;
+      if (typeof a === 'string') { var hit = opts.indexOf(plain(a)); if (hit >= 0) a = hit; }
+      ans = Number(a);
+      if (!isFinite(ans) || Math.floor(ans) !== ans || ans < 0 || ans > 3) return null;
+    }
+    return {
+      id: 'ai-' + Date.now().toString(36) + '-' + (++AI_VAR_SEQ),
+      baseId: seed.baseId || seed.id,
+      round: 'ai', area: seed.area, type: isOx ? 'ox' : 'choice',
+      stem: stem, opts: opts, ans: ans, exp: exp,
+      ai: true, createdAt: Date.now()
+    };
+  }
+  function aiVariant(seed) {
+    return gemini(aiVariantBody(seed), aiKey()).then(function (text) {
+      var t = String(text || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+      var a = t.indexOf('{'), b = t.lastIndexOf('}');
+      if (a < 0 || b <= a) throw new Error('AI 응답을 읽지 못했어요');
+      var obj = JSON.parse(t.slice(a, b + 1));
+      var q = aiVariantFrom(obj, seed);
+      if (!q) throw new Error('AI가 만든 문항 형식이 올바르지 않아요');
+      return q;
+    });
+  }
+  /* 키가 없거나 AI가 실패할 때 — 같은 문제를 보기 순서만 바꿔 다시 낸다(오답 재출제 표시) */
+  function builtinVariant(seed) {
+    var q = JSON.parse(JSON.stringify(seed));
+    q.id = 'rt-' + Date.now().toString(36) + '-' + (++AI_VAR_SEQ);
+    q.baseId = seed.baseId || seed.id;
+    q.builtin = true;
+    q.retry = true;
+    delete q.ai;
+    if (q.opts && q.opts.length === 4) {
+      var idx = [0, 1, 2, 3];
+      for (var i = idx.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
+      }
+      q.opts = idx.map(function (i2) { return seed.opts[i2]; });
+      q.ans = idx.indexOf(seed.ans);
+    }
+    return q;
+  }
+  /* AI 변형 오답 보관함(p.aiBank) — 새로고침해도 오답노트에서 다시 풀 수 있게 */
+  function aiWrongCount(p) { return Object.keys((p && p.aiBank) || {}).length; }
+  function saveAiWrong(q) {
+    var p = P(SESS.aid);
+    if (!p.aiBank) p.aiBank = {};
+    var prev = p.aiBank[q.id] || {};
+    p.aiBank[q.id] = {
+      q: { id: q.id, baseId: q.baseId || '', area: q.area, type: q.type, ai: true, stem: q.stem, opts: (q.opts || []).slice(), ans: q.ans, exp: q.exp },
+      n: (prev.n || 0) + 1, ts: Date.now()
+    };
+  }
+  function dropAiWrong(id) {
+    var p = P(SESS ? SESS.aid : V.aid);
+    if (p.aiBank && p.aiBank[id]) { delete p.aiBank[id]; return true; }
+    return false;
+  }
+
   function normArea(v, areas) {
     var s = plain(v);
     if (/윤리/.test(s)) return '직업윤리';
@@ -1187,6 +1455,10 @@
         if (!p2.session || !p2.session.questions) { toast('이어 풀 문제가 없어요'); break; }
         SESS = p2.session;
         if (!SESS.answers) SESS.answers = {};
+        if (!SESS.retry) SESS.retry = [];
+        if (!SESS.planLen) SESS.planLen = SESS.questions.length;
+        if (SESS.maxI == null) SESS.maxI = SESS.i;
+        SESS.loading = false;
         V.screen = 'quiz'; V.result = null;
         pushView(); render();
         break;
@@ -1195,7 +1467,7 @@
         P(aid).session = null; save(); render({ keepScroll: true });
         break;
       case 'pick': {
-        if (!SESS) break;
+        if (!SESS || SESS.loading) break;
         var q = sessionQ(SESS.i);
         if (!q) break;
         var k = parseInt(el.getAttribute('data-k'), 10);
@@ -1207,16 +1479,25 @@
         break;
       }
       case 'next': {
-        if (!SESS) break;
+        if (!SESS || SESS.loading) break;
         var cur = sessionQ(SESS.i);
         if (SESS.mode === 'instant' && cur && SESS.answers[cur.id] == null) { toast('보기를 먼저 골라 주세요'); break; }
         if (SESS.i < SESS.questions.length - 1) {
-          SESS.i++; P(SESS.aid).session = SESS; save(); renderQuizOnly(); window.scrollTo(0, 0);
+          var nextIdx = SESS.i + 1;
+          /* 아직 안 본 자리로 넘어갈 때만 대기 중인 오답 재출제를 1문제씩 당긴다 */
+          var fresh = nextIdx > (SESS.maxI || 0);
+          if (fresh && SESS.mode === 'instant') {
+            var due = dueRetry();
+            if (due && serveRetry(due)) break;       /* AI 생성 중이거나 그 자리에 끼워 넣고 그렸다 */
+          }
+          SESS.i = nextIdx;
+          SESS.maxI = Math.max(SESS.maxI || 0, nextIdx);
+          P(SESS.aid).session = SESS; save(); renderQuizOnly(); window.scrollTo(0, 0);
         } else finishSession(false);
         break;
       }
       case 'prev':
-        if (!SESS) break;
+        if (!SESS || SESS.loading) break;
         if (SESS.i > 0) { SESS.i--; P(SESS.aid).session = SESS; save(); renderQuizOnly(); window.scrollTo(0, 0); }
         break;
       case 'submit':
@@ -1248,10 +1529,7 @@
           pool = (P(aid2).ai40 && P(aid2).ai40.questions) || [];
           if (!pool.length) pool = d2.questions.slice();
         } else if (r.source === 'wrong') {
-          var pw2 = P(aid2);
-          pool = Object.keys(pw2.wrong).map(function (id) {
-            return d2.questions.filter(function (q) { return q.id === id; })[0];
-          }).filter(Boolean);
+          pool = wrongPool(aid2).map(function (it) { return it.q; });
           if (!pool.length) pool = d2.questions.slice();
         } else {
           pool = d2.questions.slice();
@@ -1265,7 +1543,14 @@
         var rr = V.result;
         if (!rr) break;
         var dq = D(rr.aid);
-        var wq = rr.wrong.map(function (w) { return dq.questions.filter(function (q) { return q.id === w.id; })[0]; }).filter(Boolean);
+        if (!rr.wrong || !rr.wrong.length) { toast('다시 풀 문항이 없어요'); break; }
+        var wq = rr.wrong.map(function (w) {
+          var hit = dq.questions.filter(function (q) { return q.id === w.id; })[0];
+          if (hit) return hit;
+          /* AI 변형·재출제 문항은 결과 기록에 문항 내용이 들어 있으니 그것으로 되살린다 */
+          return { id: w.id, baseId: w.baseId || '', area: w.area, type: (w.opts && w.opts.length === 2) ? 'ox' : 'choice',
+            stem: w.stem, opts: (w.opts || []).slice(), ans: w.answer, exp: w.exp, ai: true };
+        }).filter(Boolean);
         if (wq.length) startSession(rr.aid, wq, 'instant', '오답 복습 · ' + wq.length + '문항', 'wrong', true);
         else toast('다시 풀 문항이 없어요');
         break;
@@ -1275,7 +1560,20 @@
         break;
       case 'wrong-remove': {
         var wid = el.getAttribute('data-id');
-        delete P(aid).wrong[wid]; save(); render({ keepScroll: true });
+        if (el.getAttribute('data-ai') === '1') {
+          var pA = P(aid);
+          if (pA.aiBank) delete pA.aiBank[wid];
+        } else {
+          delete P(aid).wrong[wid];
+        }
+        delete WRONGMORE[wid];
+        save(); render({ keepScroll: true });
+        break;
+      }
+      case 'wrong-exp': {
+        var wexpId = el.getAttribute('data-id');
+        WRONGMORE[wexpId] = !WRONGMORE[wexpId];
+        render({ keepScroll: true });
         break;
       }
       case 'wrong-open': {
@@ -1287,10 +1585,7 @@
         break;
       }
       case 'wrong-start': {
-        var pw = P(aid);
-        var d3 = D(aid);
-        var ids = Object.keys(pw.wrong).filter(function (x) { return d3.questions.some(function (q) { return q.id === x; }); });
-        var wqs = ids.map(function (x) { return d3.questions.filter(function (q) { return q.id === x; })[0]; });
+        var wqs = wrongPool(aid).map(function (it) { return it.q; });
         if (wqs.length) startSession(aid, wqs, 'instant', '오답 복습 · ' + wqs.length + '문항', 'wrong', false);
         break;
       }
@@ -1320,11 +1615,21 @@
         EXPQ[aid] = '';
         render({ keepScroll: true });
         break;
+      case 'retry-cfg':
       case 'ai':
         AI40 = { busy: false, aid: aid, got: [], phase: '', err: '' };
         V.sheet = { type: 'ai' };
         pushView(); drawSheet();
         break;
+      case 'ai-wrong': {
+        S.settings = S.settings || {};
+        S.settings.aiWrong = !aiWrongOn();
+        save();
+        toast(S.settings.aiWrong ? '틀린 문제를 3~4문제 뒤 AI 변형으로 다시 냅니다' : '오답 재출제를 보기 순서만 바꾸는 방식으로 바꿨어요');
+        drawSheet();
+        render({ keepScroll: true });
+        break;
+      }
       case 'ai-save-key': {
         var inp = $('#aiKeyInput');
         var val = inp ? inp.value.trim() : '';

@@ -550,6 +550,63 @@ u { text-underline-offset: 3px; }
 @keyframes fade { from { opacity: 0 } }
 @keyframes up { from { transform: translateY(26px); opacity: .6 } }
 
+/* ---------------------------------------------------------------- 🔁 오답 재출제 */
+.retryrow {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  margin-top: 8px; padding: 11px 13px; border-radius: 16px; text-align: left;
+  background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.retryrow .ri {
+  width: 32px; height: 32px; border-radius: 10px; flex: none;
+  display: grid; place-items: center; color: var(--ac);
+  background: color-mix(in srgb, var(--ac) 10%, #fff);
+}
+.retryrow b { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: -.2px; }
+.retryrow span span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; line-height: 1.45; }
+.retryrow .state { font-size: 11px; font-weight: 800; color: var(--muted2); flex: none; }
+.retryrow .state.on { color: var(--ok); }
+
+.fback .fb .rt {
+  margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line);
+  font-size: 11.5px; color: var(--muted); font-weight: 600;
+}
+
+.qload { padding: 30px 16px 26px; text-align: center; }
+.qload .spin {
+  width: 34px; height: 34px; margin: 0 auto 14px; border-radius: 50%;
+  border: 3px solid #E3E9F2; border-top-color: var(--ac);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.tglrow {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 13px;
+  border-radius: 14px; border: 1px solid var(--line); background: #FBFCFE;
+}
+.tglrow b { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: -.2px; }
+.tglrow span { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.tglrow span b { display: inline; font-size: 11px; }
+.tgl {
+  width: 46px; height: 28px; border-radius: 999px; flex: none; position: relative;
+  background: #D9E0EC; transition: background .16s ease;
+}
+.tgl i {
+  position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(15,27,45,.22); transition: transform .16s ease;
+}
+.tgl.on { background: var(--ac); }
+.tgl.on i { transform: translateX(18px); }
+
+.wexp { margin-top: 10px; display: grid; gap: 6px; }
+.wexp .opt { padding: 9px 10px; font-size: 12.5px; }
+.wexp .opt .ob { width: 21px; height: 21px; border-radius: 7px; font-size: 10.5px; }
+.wexp .ansline { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.wexp .ansline b { color: var(--ok); }
+.wexp .expbox {
+  margin-top: 4px; padding: 11px 12px; border-radius: 12px;
+  background: #F7F9FC; font-size: 12.5px; line-height: 1.65; color: var(--ink2);
+}
+
 /* 펼친 화면(폴드6) — 여유 있는 2단 배치 */
 @media (min-width: 600px) {
   .app { padding-left: 22px; padding-right: 22px; }

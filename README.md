@@ -5,7 +5,7 @@
 
 ## 구성
 
-- **AI 비서 6탭**: 피클 · 모모 · 클릭 · 버드 · 하크 · Cue (상단 가로 스크롤 탭)
+- **AI 비서 7탭**: 피클 · 모모 · 클릭 · 버드 · 하크 · Cue · 뮤즈 (상단 가로 스크롤 탭)
 - **탭 안 3단**: 요약본(장별 아코디언 카드) · 문제집(회차/파트/즉시채점/모의고사/AI 새 40문항/오답노트) · 해설집(전 문항 정답·해설 펼침 + 검색)
 - **피클 탭**: 변액보험 120문항(1회차 40·2회차 40·3회차 40, O/X 24 + 4지선다 96), 요약본 5장(제1~4장+직업윤리, 숫자표 포함) 탑재
 - **모모 탭**: 요약집 1종(6장: 시험 한눈에 보기·4개 장·숫자 암기표·헷갈리는 포인트) + 모의고사 1·2회 80문항(회차당 40문항, O/X 11·4지선다 29, 장별 10·6·16·8) + 전 문항 해설 탑재 (모모 PDF 2종)
@@ -13,11 +13,12 @@
 - **클릭 탭**: 요약집 1종(6장·31절: 시험개요·14일 학습표·4개 장·자체 연습 50문항) + 문제 200문항(실전 1·2회 각 40 / 장별 8회 각 15) + 전 문항 해설 탑재 (클릭 PDF 5종)
 - **하크 탭**: 13일 합격 플랜 1종(8장: 시험정보·일자별 스케줄·4개 장·윤리·공략법·체크리스트) + 문제 160문항(모의 1·2회 각 40 / 과목별 8회 각 10, O/X 68·4지선다 92) + 전 문항 해설 탑재 (하크 PDF 5종)
 - **Cue 탭**: 13일 합격 준비 계획 요약 1종(6장: 시험·PBT/IBT 안내, 핵심 요약 6절, Day 1~13 스케줄, 우선순위, 체크리스트·실전 전략, 셀프 테스트 5문항) + 문제 160문항(모의 1·2회 각 40 / 과목별 8회 각 10, 전부 4지선다) + 전 문항 해설·교재 쪽수 근거 탑재 (Cue PDF 9종)
+- **뮤즈 탭(v2.1)**: 「변액보험 요약집과 기출문제 2회차」 PDF 1종(30쪽)을 요약 9장(시험 정보·사용법, 제1~6장, 함정과 공식 총정리, 시험 전날 체크 · 36섹션 · 표 12 · TIP 5 · 함정 4)으로 구조화하고, 기출형 모의고사 1·2회 80문항(회차당 40문항, O/X 10 + 4지선다 30) + 전 문항 해설 탑재. 버드·모모처럼 `hideParts: true`라 `1회차`·`2회차`·`전체` 칩만 나온다. v1.9에서 버드로 튕기게 만들었던 `muse→bird` localStorage 이관은 제거해 `뮤즈` 탭을 누르면 그대로 뮤즈에 머문다.
 - **세트가 여러 개인 탭**: `rounds`에 세트를 늘리면 문제집·해설집에 세트 칩이 자동으로 생긴다(피클=1·2·3회차 3세트, 클릭=실전 2 + 장별 8 = 10세트, 하크=모의 2 + 과목별 8 = 10세트, Cue=모의 2 + 과목별 8 = 10세트). 버드·모모는 `hideParts: true`라 과목별/장별 칩 없이 `1회차`·`2회차`·`전체` 세트만 나온다.
 - **버드·모모(v1.9)**: 부이·뮤즈 탭을 대신해 들어갔다. 정답표·해설·문항 수를 100% 대조했고, 탭 개편에 맞춰 localStorage의 옛 부이·뮤즈 키는 새 키(`momo`·`bird`)와 섞이지 않게 정리한다.
-- **PDF 자료 다운로드(v2.0)**: 여섯 AI 탭 모두 요약본·문제집·해설집 어느 화면에서든 스크롤 하단(푸터 위)에 `PDF 자료 다운로드` 카드가 붙는다. 각 AI 탭의 원본 PDF 25개(피클 3 · 모모 2 · 클릭 5 · 버드 1 · 하크 5 · Cue 9)를 `pdfs/{assistant_id}/`에 ASCII 파일명으로 두고, `<a download="한글파일명.pdf">` 버튼으로 모바일에서도 탭 한 번에 내려받는다.
-  - 피클 3종은 `data/pickle.js`·`data/pickle_summary.js`(요약 6장 27절 + 1·2·3회차 120문항)를 `tools/make_pickle_pdfs.py`로 새로 조판한 것(9쪽/17쪽/14쪽)이고, 나머지 22종은 수호님이 보내준 PDF 원본을 내용 대조 후 그대로 복사한 것이다.
-  - 파일 목록·제목·쪽수·용량은 `app.js`의 `PDFS` 표에 있다. `sw.js`는 PDF를 precache하지 않고 `pdfs/` 요청은 네트워크 우선으로 바로 받는다. 서비스워커 캐시는 `var-ins-quiz-v11`.
+- **PDF 자료 다운로드(v2.0~v2.1)**: 일곱 AI 탭 모두 요약본·문제집·해설집 어느 화면에서든 스크롤 하단(푸터 위)에 `PDF 자료 다운로드` 카드가 붙는다. 각 AI 탭의 원본 PDF 26개(피클 3 · 모모 2 · 클릭 5 · 버드 1 · 하크 5 · Cue 9 · 뮤즈 1)를 `pdfs/{assistant_id}/`에 ASCII 파일명으로 두고, `<a download="한글파일명.pdf">` 버튼으로 모바일에서도 탭 한 번에 내려받는다.
+  - 피클 3종은 `data/pickle.js`·`data/pickle_summary.js`(요약 6장 27절 + 1·2·3회차 120문항)를 `tools/make_pickle_pdfs.py`로 새로 조판한 것(9쪽/17쪽/14쪽)이고, 나머지 23종은 수호님이 보내준 PDF 원본을 내용 대조 후 그대로 복사한 것이다(뮤즈 1종 포함).
+  - 파일 목록·제목·쪽수·용량은 `app.js`의 `PDFS` 표에 있다. `sw.js`는 PDF를 precache하지 않고 `pdfs/` 요청은 네트워크 우선으로 바로 받는다. 서비스워커 캐시는 `var-ins-quiz-v12`.
   - 12-11 첨부 중 중복 2건(`변액보험_14일_합격_학습자료-1-…` 2파일, `변액보험_장별_모의고사_8회분_문제지-…` 2파일 — md5 동일)과 삭제된 부이 PDF 5종은 넣지 않았다.
 - 기록·오답노트·AI 문제는 `localStorage`(`var_ins_quiz_v1`)에만 저장. Gemini 키는 기존 학습앱과 같은 `nh_risk_quiz_gemini_key_v1` 공유.
 - **피클 3회차(v1.8)**: `tools/pickle_r3.json`에 직접 작성한 기출 3회차 40문항(제1장 10·제2장 7·제3장 16·제4장 6·직업윤리 1, O/X 8·4지선다 32)을 추가했다. 단리·복리·정기적금·기간수익률·듀레이션 등 계산 문제와 IBT 암산 팁을 담았고, 정답 번호는 ①~④ 각 10문항, 가장 긴 보기가 정답인 4지선다는 8/32(25%)이다. `tools/pickle_r3.json` → `tools/make_pickle.py`로 `data/pickle.js`를 재생성하며, 서비스워커 캐시는 `var-ins-quiz-v9`다.
@@ -39,8 +40,9 @@ data/click.js      요약본 6장 + 200문항 (생성물 — tools/build_click.p
 data/bird.js       요약본 7장 + 80문항 (생성물 — tools/build_bird.py, 원본 tools/bird_q.json + bird_summary.json)
 data/hack.js       요약본 8장 + 160문항 (생성물 — tools/build_hark.py, 원본 tools/hark_q.json + hark_summary.json)
 data/cue.js        요약본 6장 + 160문항 (생성물 — tools/build_cue.py, 원본 tools/cue_q.json + cue_summary.json)
+data/muse.js       요약본 9장 + 80문항 (생성물 — tools/build_muse.py, 원본 tools/muse_q.json + muse_summary.json)
 data/README.md      자료 넣는 형식
-pdfs/{id}/*.pdf     탭별 PDF 자료 25개 (피클 3은 생성물, 나머지는 수호님 원본 그대로)
+pdfs/{id}/*.pdf     탭별 PDF 자료 26개 (피클 3은 생성물, 나머지 23개는 수호님 원본 그대로)
 sw.js, manifest.json, icon-192/512.png
 tools/make_pickle.py   1·2회차 cert_pwa/build/vb.json + tools/pickle_r3.json → data/pickle.js
 tools/pickle_r3.json   피클 3회차 40문항 원본(직접 작성)
@@ -54,7 +56,11 @@ tools/build_momo.py    모모 원본 JSON → data/momo.js
 tools/check_momo.py    모모 데이터 전수 점검(문항·정답·해설·요약 구조)
 tools/test_v19.py      v1.9 버드·모모·피클 회귀 통합 검증(Playwright)
 tools/make_pickle_pdfs.py  피클 요약·문제·해설 → pdfs/pickle/*.pdf 3종 (ReportLab, Noto Sans KR)
-tools/test_v20.py      v2.0 PDF 다운로드 영역·실제 다운로드·6탭 회귀 통합 검증(Playwright)
+tools/test_v20.py      v2.0~v2.1 PDF 다운로드 영역·실제 다운로드·7탭 회귀 통합 검증(Playwright)
+tools/parse_muse_pdf.py  뮤즈 PDF → tools/muse_q.json (정답표·해설 머리·문항 구조 3중 대조, 영역 분류)
+tools/build_muse.py    뮤즈 원본 JSON → data/muse.js
+tools/check_muse.py    뮤즈 데이터 전수 점검(문항·정답·해설·요약 구조·원문 핵심 문장)
+tools/test_v21.py      v2.1 뮤즈 탭(요약 9장·기출 1·2회 80문항·hideParts·PDF 다운로드) 통합 검증(Playwright)
 tools/build_buyi.py    (구) 부이 — v1.9에서 부이 자료 제거, 참고용 레거시
 tools/check_buyi.py    부이 데이터 전수 점검(문항·보기·정답·해설·요약 구조)
 tools/parse_click_pdf.py  클릭 문제 PDF 4종 → tools/click_q.json (정답표·해설·보기 3중 대조)
@@ -82,7 +88,11 @@ python3 tools/build_momo.py      # 모모 원본 JSON → data/momo.js
 python3 tools/check_momo.py      # 모모 데이터 전수 점검
 python3 tools/test_v19.py        # 버드·모모·피클 회귀 통합 검증(Playwright)
 python3 tools/make_pickle_pdfs.py # 피클 요약·문제·정답해설 → pdfs/pickle/*.pdf
-python3 tools/test_v20.py        # PDF 다운로드 6탭·실제 다운로드 검증(Playwright)
+python3 tools/test_v20.py        # PDF 다운로드 7탭·실제 다운로드 검증(Playwright)
+python3 tools/parse_muse_pdf.py  # 뮤즈 PDF → tools/muse_q.json
+python3 tools/build_muse.py      # 뮤즈 원본 JSON → data/muse.js
+python3 tools/check_muse.py      # 뮤즈 데이터 전수 점검
+python3 tools/test_v21.py        # 뮤즈 탭 통합 검증(Playwright)
 python3 tools/parse_click_pdf.py # 클릭 문제 PDF → tools/click_q.json
 python3 tools/build_click.py     # 클릭 원본 JSON → data/click.js
 python3 tools/check_click.py     # 클릭 데이터 전수 점검

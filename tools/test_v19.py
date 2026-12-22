@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v1.9 통합 검증 — 로컬 HTTP 서버 + Playwright(390×844).
 
-- 탭 바: 피클 · 모모 · 클릭 · 버드 · 하크 · Cue (뮤즈/부이 0건, 부이→모모/뮤즈→버드 localStorage 이관)
+- 탭 바: 피클 · 모모 · 클릭 · 버드 · 하크 · Cue · 뮤즈 (부이 0건, 부이→모모 localStorage 이관 · 뮤즈는 v2.1에서 실제 탭으로 부활)
 - 모모·버드: 요약본(6장/7장) · 문제집(1회차·2회차·전체, 과목별/장별 UI 없음) · 해설집 · 채점 · AI 변형 · 모의고사 100점
 - 피클 3회차(120문항) 회귀: 3세트·파트별 UI 유지
 - 콘솔·페이지 오류 0건, 390×844 가로 넘침 없음
@@ -265,34 +265,34 @@ def main():
             print("[0] 초기 로드·탭 구성")
             check("초기 콘솔·페이지 오류 0건", not errors, errors[:3])
             tabs = tab_names(page)
-            check("탭 id 순서 피클·모모·클릭·버드·하크·Cue",
-                  [t["aid"] for t in tabs] == ["pickle", "momo", "click", "bird", "hack", "cue"], tabs)
-            check("탭 이름 피클·모모·클릭·버드·하크·Cue",
-                  [t["name"] for t in tabs] == ["피클", "모모", "클릭", "버드", "하크", "Cue"], [t["name"] for t in tabs])
-            check("초성 배지 피·모·클·버·하·C",
-                  [t["av"] for t in tabs] == ["피", "모", "클", "버", "하", "C"], [t["av"] for t in tabs])
-            check("탭 바에 뮤즈·부이 없음", all(("뮤즈" not in t["name"] and "부이" not in t["name"]) for t in tabs))
+            check("탭 id 순서 피클·모모·클릭·버드·하크·Cue·뮤즈",
+                  [t["aid"] for t in tabs] == ["pickle", "momo", "click", "bird", "hack", "cue", "muse"], tabs)
+            check("탭 이름 피클·모모·클릭·버드·하크·Cue·뮤즈",
+                  [t["name"] for t in tabs] == ["피클", "모모", "클릭", "버드", "하크", "Cue", "뮤즈"], [t["name"] for t in tabs])
+            check("초성 배지 피·모·클·버·하·C·뮤",
+                  [t["av"] for t in tabs] == ["피", "모", "클", "버", "하", "C", "뮤"], [t["av"] for t in tabs])
+            check("탭 바에 부이 없음", all("부이" not in t["name"] for t in tabs))
             txt = body_text(page)
-            check("화면에 '뮤즈' 0건", "뮤즈" not in txt)
             check("화면에 단독 '부이' 0건", re.search(r"(^|[^가-힣])부이([^가-힣]|$)", txt) is None)
-            check("데이터 로드: pickle 120 · momo 80 · click 200 · bird 80 · hack 160 · cue 160",
+            check("데이터 로드: pickle 120 · momo 80 · click 200 · bird 80 · hack 160 · cue 160 · muse 80",
                   page.evaluate("""() => {
                       const D = window.VAR_INS_DATA;
                       return [D.pickle.questions.length, D.momo.questions.length, D.click.questions.length,
-                              D.bird.questions.length, D.hack.questions.length, D.cue.questions.length];
-                  }""") == [120, 80, 200, 80, 160, 160])
-            check("버드·모모 hideParts · 기존 탭은 미적용",
+                              D.bird.questions.length, D.hack.questions.length, D.cue.questions.length,
+                              D.muse.questions.length];
+                  }""") == [120, 80, 200, 80, 160, 160, 80])
+            check("버드·모모·뮤즈 hideParts · 기존 탭은 미적용",
                   page.evaluate("""() => {
                       const D = window.VAR_INS_DATA;
-                      return [!!D.bird.hideParts, !!D.momo.hideParts, !!D.pickle.hideParts,
+                      return [!!D.bird.hideParts, !!D.momo.hideParts, !!D.muse.hideParts, !!D.pickle.hideParts,
                               !!D.click.hideParts, !!D.hack.hideParts, !!D.cue.hideParts];
-                  }""") == [True, True, False, False, False, False])
-            check("버전 태그 v2.0", "v2.0" in page.locator("footer, .foot").first.inner_text(),
+                  }""") == [True, True, True, False, False, False, False])
+            check("버전 태그 v2.1", "v2.1" in page.locator("footer, .foot").first.inner_text(),
                   page.locator(".foot").first.inner_text()[:60])
             check("초기 390×844 가로 넘침 없음", no_overflow(page))
 
             # --- 기존 사용자 기록(부이 탭 + 피클 진행도) 심고 새로고침 ---
-            print("\n[1] localStorage 이관 — 부이→모모, 뮤즈→버드, 피클 유지")
+            print("\n[1] localStorage 이관 — 부이→모모, 피클 유지 (뮤즈는 실제 탭으로 유지)")
             legacy = {
                 "v": 2, "aid": "buyi", "sub": {"buyi": "questions", "pickle": "questions"},
                 "model": "m", "settings": {"aiWrong": True},
@@ -316,7 +316,8 @@ def main():
                   page.locator("#tabs .tab.on").inner_text().replace("\n", " "))
             check("모모 문제집 서브탭 유지", page.locator(".setup h3").count() == 1 and "모모 문제집" in page.locator(".setup h3").inner_text())
             st = page.evaluate("() => JSON.parse(localStorage.getItem('var_ins_quiz_v1'))")
-            check("옛 per.buyi·per.muse 정리", "buyi" not in st["per"] and "muse" not in st["per"], list(st["per"]))
+            check("옛 per.buyi 정리 (per.muse는 뮤즈 탭 몫으로 유지)",
+                  "buyi" not in st["per"] and "muse" in st["per"], list(st["per"]))
             check("피클 진행도·오답·3회차 선택 유지",
                   len(st["per"]["pickle"]["prog"]) == 4 and st["per"]["pickle"]["wrong"].get("vb-41")
                   and st["per"]["pickle"]["ui"]["round"] == "r3")
@@ -371,10 +372,8 @@ def main():
             print("\n[final] 전체 오류·잔여 텍스트")
             select_tab(page, "momo")
             check("모모 화면 최종 가로 넘침 없음", no_overflow(page))
-            check("모모 화면 '뮤즈' 0건", "뮤즈" not in body_text(page))
             check("모모 화면 단독 '부이' 0건", re.search(r"(^|[^가-힣])부이([^가-힣]|$)", body_text(page)) is None)
             select_tab(page, "bird")
-            check("버드 화면 '뮤즈' 0건", "뮤즈" not in body_text(page))
             check("버드 화면 단독 '부이' 0건", re.search(r"(^|[^가-힣])부이([^가-힣]|$)", body_text(page)) is None)
             check("전체 consoles·pageerror 0건", not errors, errors[:5])
             ctx.close()

@@ -16,7 +16,7 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v2.0';   /* v2.0: AI 탭 하단 'PDF 자료 다운로드' 추가 (pdfs/{id}/ · 서비스워커 precache 제외) */
+  var VERSION_TAG = 'v2.1';   /* v2.1: 뮤즈 탭 추가(요약+기출 1·2회 80문항, hideParts) + 7탭 하단 PDF 다운로드 */
   var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
 
   /* AI 탭별 PDF 자료 — 저장소 pdfs/{id}/ 의 실제 파일. 서비스워커가 미리 받아 두지 않는다. */
@@ -57,6 +57,9 @@
       { href: 'pdfs/cue/cue_ch3_questions_2.pdf', file: 'Cue_변액보험_제3장_변액보험_상품·자산운용·약관_문제_2회분.pdf', title: '제3장 변액보험 상품·자산운용·약관 문제 2회분', sub: '1·2회 각 10문항 = 20문항', pages: 4, size: '565 KB' },
       { href: 'pdfs/cue/cue_ch4_questions_2.pdf', file: 'Cue_변액보험_제4장_공시·판매_준수사항·예금자보호_문제_2회분.pdf', title: '제4장 공시·판매 준수사항·예금자보호 문제 2회분', sub: '1·2회 각 10문항 = 20문항', pages: 4, size: '549 KB' },
       { href: 'pdfs/cue/cue_chapter_answers.pdf', file: 'Cue_변액보험_과목별_정답·해설_모음.pdf', title: '과목별 정답·해설 모음 (제1~4장)', sub: '80문항 정답·해설', pages: 9, size: '255 KB' }
+    ],
+    muse: [
+      { href: 'pdfs/muse/muse_summary_exam_2rounds.pdf', file: '뮤즈_변액보험_요약집과_기출문제_2회차.pdf', title: '요약집 + 기출문제 2회차', sub: '30쪽 · 핵심 요약(6개 장+함정·공식) + 모의고사 1·2회 80문항 정답·해설', pages: 30, size: '876 KB' }
     ]
   };
 
@@ -174,8 +177,8 @@
       b.per = (s.per && typeof s.per === 'object') ? s.per : {};
       b.model = s.model || '';
       b.settings = Object.assign({ aiWrong: true }, (s.settings && typeof s.settings === 'object') ? s.settings : {});
-      /* v1.9 탭 개편: 부이→모모, 뮤즈→버드. 옛 탭 진행도는 새 탭 키(momo·bird)와 섞이지 않게 정리한다. */
-      var OLD_AID = { buyi: 'momo', muse: 'bird' };
+      /* v1.9 탭 개편: 부이→모모 이관만 유지. v2.1에서 뮤즈는 실제 탭(muse)으로 부활했으므로 muse→bird 리다이렉트는 없다. */
+      var OLD_AID = { buyi: 'momo' };
       if (OLD_AID[b.aid]) b.aid = OLD_AID[b.aid];
       Object.keys(OLD_AID).forEach(function (k) {
         if (b.sub && b.sub[k] != null) { if (b.sub[OLD_AID[k]] == null) b.sub[OLD_AID[k]] = b.sub[k]; delete b.sub[k]; }
@@ -216,7 +219,7 @@
     if (!p.ui.mode) p.ui.mode = 'instant';
     if (!p.ui.exRound || !roundOk(aid, p.ui.exRound)) p.ui.exRound = firstRound(aid);
     if (!p.ui.exArea) p.ui.exArea = 'all';
-    if (D(aid).hideParts) { p.ui.area = 'all'; p.ui.exArea = 'all'; }   /* 버드·모모: 파트별 분리 없이 회차 세트만 */
+    if (D(aid).hideParts) { p.ui.area = 'all'; p.ui.exArea = 'all'; }   /* 버드·모모·뮤즈: 파트별 분리 없이 회차 세트만 */
     if (!p.open) p.open = {};
     return p;
   }
@@ -258,6 +261,16 @@
   });
 
   /* ---------------------------------------------------------------- 메인 렌더 */
+  function revealActiveTab(smooth) {
+    try {
+      var act = document.querySelector('#tabs .tab.on');
+      var wrap = $('#tabs');
+      if (!act || !wrap) return;
+      var target = Math.max(0, act.offsetLeft - 66);
+      if (smooth && wrap.scrollTo) wrap.scrollTo({ left: target, behavior: 'smooth' });
+      else wrap.scrollLeft = target;
+    } catch (e) { }
+  }
   function render(opts) {
     opts = opts || {};
     var html;
@@ -266,6 +279,7 @@
     else if (V.screen === 'wrong') html = viewWrong();
     else html = viewMain();
     $('#app').innerHTML = html;
+    if (V.screen === 'main') revealActiveTab(false);   /* 7탭 가로 스크롤 — 다시 그릴 때도 활성 탭이 보이게 */
     drawSheet();
     manageTicker();
     if (!opts.keepScroll) window.scrollTo(0, 0);
@@ -323,7 +337,8 @@
         '<div class="dl-meta">' +
         '<b>' + esc(f.title) + '</b>' +
         '<span>' + esc(f.sub || '') + '</span>' +
-        '<em>' + esc(f.file) + (meta ? ' · ' + esc(meta) : '') + '</em>' +
+        '<em><span class="dl-fn">' + esc(f.file) + '</span>' +
+        (meta ? ' <span class="dl-sz">· ' + esc(meta) + '</span>' : '') + '</em>' +
         '</div>' +
         '<a class="dl-btn" href="' + esc(f.href) + '" download="' + esc(f.file) + '" type="application/pdf" ' +
         'aria-label="' + esc(f.file) + ' 다운로드">' + icon('download', 15) + '<span>다운로드</span></a>' +

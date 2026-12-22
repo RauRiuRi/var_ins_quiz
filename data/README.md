@@ -1,7 +1,7 @@
 # 자료 넣는 방법 (다른 AI 탭 채우기)
 
 이 앱은 **AI 비서 7탭 × (요약본 · 문제집 · 해설집)** 구조입니다.
-피클 탭은 `data/pickle.js`(120문항, 1·2·3회차) + `data/pickle_summary.js`(요약본),
+피클 탭은 `data/pickle.js`(80문항, 3·4회차) + `data/pickle_summary.js`(요약본),
 모모 탭은 `data/momo.js`(요약본 6장 + 기출형 모의고사 1·2회 80문항),
 클릭 탭은 `data/click.js`(요약본 6장 + 200문항, 세트 10개),
 버드 탭은 `data/bird.js`(요약본 7장 + 기출형 모의고사 1·2회 80문항),
@@ -80,7 +80,7 @@ summary: [
 
 ## 배포 후
 
-`sw.js`의 `CACHE` 이름(`var-ins-quiz-v12`)을 올려야 폰 홈 화면 앱이 새 데이터를 받습니다.
+`sw.js`의 `CACHE` 이름(`var-ins-quiz-v13`)을 올려야 폰 홈 화면 앱이 새 데이터를 받습니다.
 
 ## PDF 자료 다운로드
 

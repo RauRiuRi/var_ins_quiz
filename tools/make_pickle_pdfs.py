@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""피클 탭 데이터(data/pickle.js + data/pickle_summary.js)를 PDF 3종으로 내보낸다.
+"""피클 탭 데이터(data/pickle.js + data/pickle_summary.js)를 PDF로 내보낸다.
 
-  pdfs/pickle/pickle_summary.pdf          ← 피클_변액보험_핵심요약.pdf
-  pdfs/pickle/pickle_questions_r1-3.pdf   ← 피클_변액보험_기출_1-3회차_문제지.pdf
-  pdfs/pickle/pickle_answers_r1-3.pdf     ← 피클_변액보험_기출_1-3회차_정답해설지.pdf
+  pdfs/pickle/pickle_summary.pdf          ← 피클_변액보험_핵심요약.pdf (내용 변동 없어 유지, --with-summary 일 때만 재조판)
+  pdfs/pickle/pickle_questions_r3-4.pdf   ← 피클_변액보험_기출_3-4회차_문제지.pdf
+  pdfs/pickle/pickle_answers_r3-4.pdf     ← 피클_변액보험_기출_3-4회차_정답해설지.pdf
 
-앱 탭 내용과 100% 같은 원본(요약 6장 27절 · 1·2·3회차 120문항 · 해설)을 그대로 조판한다.
-사용: python3 tools/make_pickle_pdfs.py
+앱 탭 내용과 100% 같은 원본(3·4회차 80문항 · 해설)을 그대로 조판한다.
+사용: python3 tools/make_pickle_pdfs.py [--with-summary]
 """
 import json
 import pathlib
@@ -260,7 +260,7 @@ def concept_table(avail):
 STRICT_LABEL = ["시험 방식", "문제지 구성", "권장 풀이", "활용 순서"]
 CONCEPT_TEXT = [
     "변액보험 판매자격시험 · 40문항 / 60분 · 문항당 2.5점 · 100점 만점 70점(28문항) 이상 합격, 과락 없음.",
-    "1·2·3회차 각 40문항 = 총 120문항. 회차마다 O/X 8문항 + 4지선다 32문항, 제1~4장 + 직업윤리 혼합.",
+    "3·4회차 각 40문항 = 총 80문항. 회차마다 O/X 8문항 + 4지선다 32문항, 제1~4장 + 직업윤리 혼합.",
     "회차당 60분을 재고 한 번에 끝까지 푼다. 모르는 문항은 표시해 두고 넘어간 뒤, 남는 시간에 다시 본다.",
     "① 문제지로 60분 실전처럼 풀기 → ② 정답·해설지의 빠른 정답표로 채점 → ③ 틀린 문항 해설 읽고 요약본의 해당 장 표 다시 보기 → ④ 3일 뒤 같은 회차 다시 풀기.",
 ]
@@ -325,19 +325,19 @@ def build_questions(d, out):
     rounds = round_list(d)
     total = len(d["questions"])
     ox, ch = round_kind_counts(d["questions"])
-    doc, avail = make_doc(out, "피클 변액보험 기출 1·2·3회차 문제지",
+    doc, avail = make_doc(out, "피클 변액보험 기출 3·4회차 문제지",
                           "변액보험 판매자격시험 대비 피클 문제집",
-                          "피클 변액보험 기출 1·2·3회차 문제지 · 120문항")
+                          "피클 변액보험 기출 3·4회차 문제지 · 80문항")
     story = cover_flowables(
         avail,
         "변액보험 판매자격시험 대비 · 피클 문제집",
-        ["피클 변액보험 기출", "1·2·3회차 문제지"],
-        "1회차·2회차·3회차 각 40문항 = 총 120문항<br/>정답은 표시하지 않았습니다. 해설은 별도 정답·해설지에 있습니다.",
+        ["피클 변액보험 기출", "3·4회차 문제지"],
+        "3회차·4회차 각 40문항 = 총 80문항<br/>정답은 표시하지 않았습니다. 해설은 별도 정답·해설지에 있습니다.",
         [
-            ("구성", "1·2·3회차 각 40문항 (총 %d문항 · O/X %d + 4지선다 %d)" % (total, ox, ch)),
+            ("구성", "3·4회차 각 40문항 (총 %d문항 · O/X %d + 4지선다 %d)" % (total, ox, ch)),
             ("권장 풀이", "회차당 60분 (실제 시험 시간과 동일) · 28문항 이상 정답이면 합격권(70점)"),
             ("문항 배분", "제1장 금융시장 · 제2장 생명보험 · 제3장 변액보험 · 제4장 공시·보호 · 직업윤리"),
-            ("정답·해설", "별도 파일 「피클_변액보험_기출_1-3회차_정답해설지.pdf」"),
+            ("정답·해설", "별도 파일 「피클_변액보험_기출_3-4회차_정답해설지.pdf」"),
         ],
         "자료: 수호님 학습앱 「변액보험 학습」 피클 탭 문제집(data/pickle.js)을 그대로 조판했습니다."
     )
@@ -353,10 +353,10 @@ def build_questions(d, out):
                            "빠른 정답표로 채점한 뒤 틀린 문항이 몰린 장을 요약본에서 다시 보세요.", ST["small"]))
     story.append(Spacer(1, 8))
 
-    for ridx, (rname, qs) in enumerate(rounds, start=1):
+    for rname, qs in rounds:
         ox_n, ch_n = round_kind_counts(qs)
         story.append(PageBreak())
-        story.append(band("제%d회차 문제  (%s · 1번 ~ %d번)" % (ridx, rname, len(qs)), avail))
+        story.append(band("%s 문제  (1번 ~ %d번)" % (rname, len(qs)), avail))
         story.append(Spacer(1, 4))
         story.append(Paragraph("문항 %d개 (O/X %d · 4지선다 %d) · 권장 시간 60분 · 정답은 뒤 답안란에 표시" %
                                (len(qs), ox_n, ch_n),
@@ -400,16 +400,16 @@ def build_answers(d, out):
     out = str(out)
     rounds = round_list(d)
     total = len(d["questions"])
-    doc, avail = make_doc(out, "피클 변액보험 기출 1·2·3회차 정답·해설",
+    doc, avail = make_doc(out, "피클 변액보험 기출 3·4회차 정답·해설",
                           "변액보험 판매자격시험 대비 피클 해설집",
-                          "피클 변액보험 기출 1·2·3회차 정답·해설 · 120문항")
+                          "피클 변액보험 기출 3·4회차 정답·해설 · 80문항")
     story = cover_flowables(
         avail,
         "변액보험 판매자격시험 대비 · 피클 해설집",
-        ["피클 변액보험 기출", "1·2·3회차 정답·해설"],
-        "빠른 정답표(40문항 × 3회차) + 120문항 전 문항 해설<br/>틀린 문항은 해설의 근거를 확인하고 요약본의 해당 표를 다시 보세요.",
+        ["피클 변액보험 기출", "3·4회차 정답·해설"],
+        "빠른 정답표(40문항 × 2회차) + 80문항 전 문항 해설<br/>틀린 문항은 해설의 근거를 확인하고 요약본의 해당 표를 다시 보세요.",
         [
-            ("구성", "1·2·3회차 빠른 정답표 · 120문항 문항별 정답과 해설"),
+            ("구성", "3·4회차 빠른 정답표 · 80문항 문항별 정답과 해설"),
             ("합격선", "40문항 중 28문항 이상 정답(70점) · 문항당 2.5점"),
             ("활용법", "채점 → 틀린 문항 해설 정독 → 요약본 해당 장 재확인 → 3일 뒤 다시 풀기"),
             ("원본", "수호님 학습앱 「변액보험 학습」 피클 탭(data/pickle.js)"),
@@ -440,7 +440,7 @@ def build_answers(d, out):
         "④ 3일 뒤 같은 회차를 다시 풀어 틀린 문항이 줄었는지 본다.",
         ParagraphStyle("ab", fontName="KR", fontSize=8.6, leading=13, wordWrap="CJK")), width=avail))
 
-    for ridx, (rname, qs) in enumerate(rounds, start=1):
+    for rname, qs in rounds:
         story.append(PageBreak())
         story.append(band("%s 해설  (1번 ~ %d번)" % (rname, len(qs)), avail))
         story.append(Spacer(1, 6))
@@ -453,10 +453,12 @@ def build_answers(d, out):
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     d, summ = get_data()
-    outs = [
-        build_summary(d, summ, OUT_DIR / "pickle_summary.pdf"),
-        build_questions(d, OUT_DIR / "pickle_questions_r1-3.pdf"),
-        build_answers(d, OUT_DIR / "pickle_answers_r1-3.pdf"),
+    outs = []
+    if "--with-summary" in sys.argv[1:]:
+        outs.append(build_summary(d, summ, OUT_DIR / "pickle_summary.pdf"))
+    outs += [
+        build_questions(d, OUT_DIR / "pickle_questions_r3-4.pdf"),
+        build_answers(d, OUT_DIR / "pickle_answers_r3-4.pdf"),
     ]
     for p in outs:
         pp = pathlib.Path(p)

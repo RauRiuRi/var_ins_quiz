@@ -16,15 +16,15 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v2.1';   /* v2.1: 뮤즈 탭 추가(요약+기출 1·2회 80문항, hideParts) + 7탭 하단 PDF 다운로드 */
+  var VERSION_TAG = 'v2.2';   /* v2.2: 피클 탭 3·4회차 80문항 개편 + 3·4회차 PDF 교체 */
   var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
 
   /* AI 탭별 PDF 자료 — 저장소 pdfs/{id}/ 의 실제 파일. 서비스워커가 미리 받아 두지 않는다. */
   var PDFS = {
     pickle: [
       { href: 'pdfs/pickle/pickle_summary.pdf', file: '피클_변액보험_핵심요약.pdf', title: '핵심 요약본', sub: '숫자 총정리 · 제1~4장 · 직업윤리 (6개 장 27개 카드)', pages: 9, size: '113 KB' },
-      { href: 'pdfs/pickle/pickle_questions_r1-3.pdf', file: '피클_변액보험_기출_1-3회차_문제지.pdf', title: '기출 1·2·3회차 문제지', sub: '120문항 (회차당 40문항 · O/X 24 + 4지선다 96) · 정답 미표시', pages: 17, size: '114 KB' },
-      { href: 'pdfs/pickle/pickle_answers_r1-3.pdf', file: '피클_변액보험_기출_1-3회차_정답해설지.pdf', title: '기출 1·2·3회차 정답·해설지', sub: '빠른 정답표 3회차 + 120문항 해설', pages: 14, size: '149 KB' }
+      { href: 'pdfs/pickle/pickle_questions_r3-4.pdf', file: '피클_변액보험_기출_3-4회차_문제지.pdf', title: '기출 3·4회차 문제지', sub: '80문항 (회차당 40문항 · O/X 16 + 4지선다 64) · 정답 미표시', pages: 12, size: '97 KB' },
+      { href: 'pdfs/pickle/pickle_answers_r3-4.pdf', file: '피클_변액보험_기출_3-4회차_정답해설지.pdf', title: '기출 3·4회차 정답·해설지', sub: '빠른 정답표 2회차 + 80문항 해설', pages: 10, size: '134 KB' }
     ],
     momo: [
       { href: 'pdfs/momo/momo_summary.pdf', file: '모모_변액보험판매관리사_요약집.pdf', title: '변액보험판매관리사 요약집', sub: '요약집 1종 (7쪽) · 4개 장 핵심 정리', pages: 7, size: '147 KB' },

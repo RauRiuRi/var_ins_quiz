@@ -1,7 +1,7 @@
 # 자료 넣는 방법 (다른 AI 탭 채우기)
 
 이 앱은 **AI 비서 6탭 × (요약본 · 문제집 · 해설집)** 구조입니다.
-피클 탭은 `data/pickle.js`(80문항) + `data/pickle_summary.js`(요약본),
+피클 탭은 `data/pickle.js`(120문항, 1·2·3회차) + `data/pickle_summary.js`(요약본),
 부이 탭은 `data/buyi.js`(요약본 5장 + 200문항, 세트 4개),
 클릭 탭은 `data/click.js`(요약본 6장 + 200문항, 세트 10개),
 하크 탭은 `data/hack.js`(요약본 8장 + 160문항, 세트 10개),

@@ -5,7 +5,7 @@
 - 6개 AI 탭 전환, 빈 탭(부이) 빈 상태
 - 피클 요약본 아코디언·전체 펼치기
 - 문제집: 회차/파트 연동, 즉시 채점 피드백, 이어 풀기, 실전 모의고사 제출·결과
-- 해설집: 80문항 열람·검색·펼침
+- 해설집: 120문항 열람·검색·펼침
 - ✦ AI 새 40문항: 키 입력 → (Gemini 응답 모킹) 40문항 생성 → 풀기
 - 안드로이드 뒤로가기(popstate)
 """
@@ -119,13 +119,15 @@ def main():
             check("문제집 통계카드", page.locator(".stat3").count() == 1)
             rc0 = page.locator("[data-act=round]")
             sets = [rc0.nth(i).inner_text().replace("\n", " ").strip() for i in range(rc0.count())]
-            check("피클 세트 칩 3개(2회차+전체)", rc0.count() == 3, sets)
-            check("세트 칩 순서 — 1회차 먼저, 전체 맨 뒤",
-                  sets[0].startswith("1회차") and sets[1].startswith("2회차") and sets[-1].startswith("전체"), sets)
+            check("피클 세트 칩 4개(3회차+전체)", rc0.count() == 4, sets)
+            check("세트 칩 순서 — 1회차·2회차·3회차, 전체 맨 뒤",
+                  sets[0].startswith("1회차") and sets[1].startswith("2회차") and sets[2].startswith("3회차")
+                  and sets[-1].startswith("전체"), sets)
+            check("3회차 칩 40문항", "40문항" in sets[2], sets[2])
             check("기본 선택이 1회차(전체 아님)",
                   "on" in (page.locator("[data-act=round][data-val=r1]").get_attribute("class") or ""),
                   page.locator("[data-act=round][data-val=r1]").get_attribute("class"))
-            check("기본 40문항(합친 80문항 아님)", "40문항" in page.locator("[data-act=start]").inner_text(),
+            check("기본 40문항(합친 120문항 아님)", "40문항" in page.locator("[data-act=start]").inner_text(),
                   page.locator("[data-act=start]").inner_text())
             ach = page.locator("[data-act=area]")
             ach_txt = " | ".join(ach.nth(i).inner_text().replace("\n", " ") for i in range(ach.count()))
@@ -146,6 +148,15 @@ def main():
             check("2회차 파트별 문항수",
                   all(s in ach2_txt for s in ["제1장 11문항", "제2장 6문항", "제3장 16문항", "제4장 6문항", "직업윤리 1문항"]),
                   ach2_txt)
+            page.locator("[data-act=round][data-val=r3]").click()
+            page.wait_for_timeout(200)
+            check("3회차 40문항", "40문항" in page.locator("[data-act=start]").inner_text(),
+                  page.locator("[data-act=start]").inner_text())
+            ach3 = page.locator("[data-act=area]")
+            ach3_txt = " | ".join(ach3.nth(i).inner_text().replace("\n", " ") for i in range(ach3.count()))
+            check("3회차 파트별 문항수 합계 40",
+                  all(s in ach3_txt for s in ["제1장 10문항", "제2장 7문항", "제3장 16문항", "제4장 6문항", "직업윤리 1문항"]),
+                  ach3_txt)
             page.locator("[data-act=round][data-val=r1]").click()
             page.wait_for_timeout(150)
 
@@ -212,14 +223,14 @@ def main():
                   and page.locator(".ex").count() == 40, page.locator(".ex").count())
             page.locator("[data-act=ex-round][data-val=all]").click()
             page.wait_for_timeout(250)
-            check("해설 80문항", page.locator(".ex").count() == 80, page.locator(".ex").count())
+            check("해설 120문항", page.locator(".ex").count() == 120, page.locator(".ex").count())
             page.locator("#exSearch").fill("예금자보호")
             page.wait_for_timeout(200)
             shown = page.locator(".exlist .ex:visible").count()
-            check("검색 필터", 0 < shown < 80, shown)
+            check("검색 필터", 0 < shown < 120, shown)
             page.locator("[data-act=ex-clear]").click()
             page.wait_for_timeout(200)
-            check("검색 초기화", page.locator(".exlist .ex:visible").count() == 80)
+            check("검색 초기화", page.locator(".exlist .ex:visible").count() == 120)
             page.locator(".ex").first.locator(".exh").click()
             page.wait_for_timeout(150)
             check("해설 펼침", page.locator(".ex").first.locator(".expbox").is_visible())
@@ -671,6 +682,12 @@ def main():
             check("2회차 40문항", "40문항" in page.locator("[data-act=start]").inner_text())
             page.locator("[data-act=area][data-val=제3장]").click(); page.wait_for_timeout(150)
             check("2회차 제3장 16문항", "16문항" in page.locator("[data-act=start]").inner_text(), page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=area][data-val=all]").click(); page.wait_for_timeout(100)
+            page.locator("[data-act=round][data-val=r3]").click(); page.wait_for_timeout(150)
+            check("3회차 40문항", "40문항" in page.locator("[data-act=start]").inner_text(), page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=area][data-val=제1장]").click(); page.wait_for_timeout(150)
+            check("3회차 제1장 10문항", "10문항" in page.locator("[data-act=start]").inner_text(), page.locator("[data-act=start]").inner_text())
+            page.locator("[data-act=area][data-val=all]").click(); page.wait_for_timeout(100)
             page.locator("[data-act=round][data-val=all]").click(); page.wait_for_timeout(150)
 
             print("\n[10] 오답노트 · 저장")
@@ -709,12 +726,12 @@ def main():
                   page.locator("[data-act=start]").inner_text())
             page.locator("[data-act=round][data-val=all]").click()
             page.wait_for_timeout(250)
-            check("전체 직접 선택 시 80문항", "80문항" in page.locator("[data-act=start]").inner_text(),
+            check("전체 직접 선택 시 120문항", "120문항" in page.locator("[data-act=start]").inner_text(),
                   page.locator("[data-act=start]").inner_text())
             page.reload(wait_until="networkidle")
             page.wait_for_selector(".tabs")
             page.wait_for_timeout(200)
-            check("직접 고른 전체는 새로고침에도 유지", "80문항" in page.locator("[data-act=start]").inner_text(),
+            check("직접 고른 전체는 새로고침에도 유지", "120문항" in page.locator("[data-act=start]").inner_text(),
                   page.locator("[data-act=start]").inner_text())
             page.locator("[data-act=round][data-val=r1]").click()
             page.wait_for_timeout(200)

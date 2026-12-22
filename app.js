@@ -16,7 +16,7 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v1.8';   /* v1.8: 피클 탭 변액보험 기출 3회차 40문항 추가 (전체 120문항) */
+  var VERSION_TAG = 'v1.9';   /* v1.9: 부이→모모, 뮤즈→버드 탭 개편(요약+기출 1·2회 80문항, 파트별 UI 숨김) */
   var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
 
   /* ---------------------------------------------------------------- 도구 */
@@ -132,6 +132,13 @@
       b.per = (s.per && typeof s.per === 'object') ? s.per : {};
       b.model = s.model || '';
       b.settings = Object.assign({ aiWrong: true }, (s.settings && typeof s.settings === 'object') ? s.settings : {});
+      /* v1.9 탭 개편: 부이→모모, 뮤즈→버드. 옛 탭 진행도는 새 탭 키(momo·bird)와 섞이지 않게 정리한다. */
+      var OLD_AID = { buyi: 'momo', muse: 'bird' };
+      if (OLD_AID[b.aid]) b.aid = OLD_AID[b.aid];
+      Object.keys(OLD_AID).forEach(function (k) {
+        if (b.sub && b.sub[k] != null) { if (b.sub[OLD_AID[k]] == null) b.sub[OLD_AID[k]] = b.sub[k]; delete b.sub[k]; }
+        if (b.per && b.per[k]) delete b.per[k];
+      });
       if ((Number(s.v) || 1) < STATE_V) {
         /* v1 → v2 1회 마이그레이션: 저장된 '전체' 선택을 지워 첫 세트가 기본이 되게 한다 */
         Object.keys(b.per).forEach(function (k) {
@@ -167,6 +174,7 @@
     if (!p.ui.mode) p.ui.mode = 'instant';
     if (!p.ui.exRound || !roundOk(aid, p.ui.exRound)) p.ui.exRound = firstRound(aid);
     if (!p.ui.exArea) p.ui.exArea = 'all';
+    if (D(aid).hideParts) { p.ui.area = 'all'; p.ui.exArea = 'all'; }   /* 버드·모모: 파트별 분리 없이 회차 세트만 */
     if (!p.open) p.open = {};
     return p;
   }
@@ -386,7 +394,7 @@
       }).join('') +
       chip('전체', roundCount(aid, 'all') + '문항', ui.round === 'all', 'round', 'all') + '</div>';
 
-    var areaChips = '<div class="chips wrap">' +
+    var areaChips = d.hideParts ? '' : '<div class="chips wrap">' +
       chip('전체', list.length + '문항', ui.area === 'all', 'area', 'all') +
       areaList(aid).map(function (ar) {
         var c = d.questions.filter(function (q) {
@@ -394,6 +402,7 @@
         }).length;
         return c ? chip(ar, c + '문항', ui.area === ar, 'area', ar) : '';
       }).join('') + '</div>';
+    var partField = d.hideParts ? '' : '<div class="field"><div class="lb"><b>파트별</b><span>선택한 회차에 연동</span></div>' + areaChips + '</div>';
 
     var modes = '<div class="modes">' +
       '<button class="mode' + (ui.mode === 'instant' ? ' on' : '') + '" data-act="mode" data-mode="instant">' +
@@ -409,9 +418,9 @@
     })();
     var setup = '<div class="card setup" style="--ac:' + a.a1 + ';--ac2:' + a.a2 + '">' +
       '<h3>' + esc(a.name) + ' 문제집</h3>' +
-      '<p class="lead">세트(회차)와 파트를 고르고 풀이 모드를 선택하세요.</p>' +
+      '<p class="lead">' + (d.hideParts ? '회차 세트와 풀이 모드를 선택하세요.' : '세트(회차)와 파트를 고르고 풀이 모드를 선택하세요.') + '</p>' +
       '<div class="field"><div class="lb"><b>세트</b><span>' + esc(roundHint) + '</span></div>' + roundChips + '</div>' +
-      '<div class="field"><div class="lb"><b>파트별</b><span>선택한 회차에 연동</span></div>' + areaChips + '</div>' +
+      partField +
       '<div class="field"><div class="lb"><b>풀이 모드</b><span></span></div>' + modes + '</div>' +
       '<div class="startbar"><button class="btn accent block" data-act="start"' + (startN ? '' : ' disabled') + '>' +
       icon('play', 17) + (startN ? startN + '문항 풀기' : '풀 수 있는 문항이 없어요') + '</button>' +
@@ -944,14 +953,14 @@
         return n ? chip(r.name, n + '문항', exRound === r.id, 'ex-round', r.id) : '';
       }).join('') +
       chip('전체', d.questions.length + '문항', exRound === 'all', 'ex-round', 'all') +
-      '</div><div class="chips wrap" style="margin-bottom:12px">' +
+      '</div>' + (d.hideParts ? '' : '<div class="chips wrap" style="margin-bottom:12px">' +
       chip('파트 전체', list.length, exArea === 'all', 'ex-area', 'all') +
       areaList(aid).map(function (ar) {
         var n = d.questions.filter(function (q) {
           return q.area === ar && (exRound === 'all' || q.round === exRound);
         }).length;
         return n ? chip(ar, n, exArea === ar, 'ex-area', ar) : '';
-      }).join('') + '</div>';
+      }).join('') + '</div>');
 
     var items = list.map(function (q, i) {
       var open = !!EXPOPEN[q.id];
@@ -1516,7 +1525,8 @@
         if (!list.length) { toast('문항이 없어요'); break; }
         var qs = ui.mode === 'mock' ? pickMock(list, Math.min(EX.items || 40, list.length)) : list.slice();
         var title = (ui.round === 'all' ? '전체' : roundName(aid, ui.round)) + ' · ' +
-          (ui.area === 'all' ? '전 파트' : ui.area) + ' · ' + (ui.mode === 'mock' ? '모의고사' : '즉시 채점');
+          (D(aid).hideParts ? '' : (ui.area === 'all' ? '전 파트' : ui.area) + ' · ') +
+          (ui.mode === 'mock' ? '모의고사' : '즉시 채점');
         startSession(aid, qs, ui.mode, title, 'round', false);
         break;
       }
@@ -1760,8 +1770,9 @@
   /* ---------------------------------------------------------------- 시작 */
   function init() {
     ensureData();
-    if (!AS.some(function (a) { return a.id === V.aid; })) V.aid = AS[0] ? AS[0].id : 'pickle';
+    if (!AS.some(function (a) { return a.id === V.aid; })) { V.aid = AS[0] ? AS[0].id : 'pickle'; S.aid = V.aid; }
     V.sub = subOf(V.aid);
+    save();   /* v1.9 탭 개편 이관 결과(옛 buyi·muse 키 정리·aid 변경)를 바로 저장 */
     try { history.replaceState({ vi: 0, v: snap() }, ''); } catch (e) { }
     render();
     try {

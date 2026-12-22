@@ -287,7 +287,7 @@ def main():
                       return [!!D.bird.hideParts, !!D.momo.hideParts, !!D.pickle.hideParts,
                               !!D.click.hideParts, !!D.hack.hideParts, !!D.cue.hideParts];
                   }""") == [True, True, False, False, False, False])
-            check("버전 태그 v1.9", "v1.9" in page.locator("footer, .foot").first.inner_text(),
+            check("버전 태그 v2.0", "v2.0" in page.locator("footer, .foot").first.inner_text(),
                   page.locator(".foot").first.inner_text()[:60])
             check("초기 390×844 가로 넘침 없음", no_overflow(page))
 

@@ -14,7 +14,11 @@
 - **하크 탭**: 13일 합격 플랜 1종(8장: 시험정보·일자별 스케줄·4개 장·윤리·공략법·체크리스트) + 문제 160문항(모의 1·2회 각 40 / 과목별 8회 각 10, O/X 68·4지선다 92) + 전 문항 해설 탑재 (하크 PDF 5종)
 - **Cue 탭**: 13일 합격 준비 계획 요약 1종(6장: 시험·PBT/IBT 안내, 핵심 요약 6절, Day 1~13 스케줄, 우선순위, 체크리스트·실전 전략, 셀프 테스트 5문항) + 문제 160문항(모의 1·2회 각 40 / 과목별 8회 각 10, 전부 4지선다) + 전 문항 해설·교재 쪽수 근거 탑재 (Cue PDF 9종)
 - **세트가 여러 개인 탭**: `rounds`에 세트를 늘리면 문제집·해설집에 세트 칩이 자동으로 생긴다(피클=1·2·3회차 3세트, 클릭=실전 2 + 장별 8 = 10세트, 하크=모의 2 + 과목별 8 = 10세트, Cue=모의 2 + 과목별 8 = 10세트). 버드·모모는 `hideParts: true`라 과목별/장별 칩 없이 `1회차`·`2회차`·`전체` 세트만 나온다.
-- **버드·모모(v1.9)**: 부이·뮤즈 탭을 대신해 들어갔다. 정답표·해설·문항 수를 100% 대조했고, 서비스워커 캐시는 `var-ins-quiz-v10`이다. 탭 개편에 맞춰 localStorage의 옛 부이·뮤즈 키는 새 키(`momo`·`bird`)와 섞이지 않게 정리한다.
+- **버드·모모(v1.9)**: 부이·뮤즈 탭을 대신해 들어갔다. 정답표·해설·문항 수를 100% 대조했고, 탭 개편에 맞춰 localStorage의 옛 부이·뮤즈 키는 새 키(`momo`·`bird`)와 섞이지 않게 정리한다.
+- **PDF 자료 다운로드(v2.0)**: 여섯 AI 탭 모두 요약본·문제집·해설집 어느 화면에서든 스크롤 하단(푸터 위)에 `PDF 자료 다운로드` 카드가 붙는다. 각 AI 탭의 원본 PDF 25개(피클 3 · 모모 2 · 클릭 5 · 버드 1 · 하크 5 · Cue 9)를 `pdfs/{assistant_id}/`에 ASCII 파일명으로 두고, `<a download="한글파일명.pdf">` 버튼으로 모바일에서도 탭 한 번에 내려받는다.
+  - 피클 3종은 `data/pickle.js`·`data/pickle_summary.js`(요약 6장 27절 + 1·2·3회차 120문항)를 `tools/make_pickle_pdfs.py`로 새로 조판한 것(9쪽/17쪽/14쪽)이고, 나머지 22종은 수호님이 보내준 PDF 원본을 내용 대조 후 그대로 복사한 것이다.
+  - 파일 목록·제목·쪽수·용량은 `app.js`의 `PDFS` 표에 있다. `sw.js`는 PDF를 precache하지 않고 `pdfs/` 요청은 네트워크 우선으로 바로 받는다. 서비스워커 캐시는 `var-ins-quiz-v11`.
+  - 12-11 첨부 중 중복 2건(`변액보험_14일_합격_학습자료-1-…` 2파일, `변액보험_장별_모의고사_8회분_문제지-…` 2파일 — md5 동일)과 삭제된 부이 PDF 5종은 넣지 않았다.
 - 기록·오답노트·AI 문제는 `localStorage`(`var_ins_quiz_v1`)에만 저장. Gemini 키는 기존 학습앱과 같은 `nh_risk_quiz_gemini_key_v1` 공유.
 - **피클 3회차(v1.8)**: `tools/pickle_r3.json`에 직접 작성한 기출 3회차 40문항(제1장 10·제2장 7·제3장 16·제4장 6·직업윤리 1, O/X 8·4지선다 32)을 추가했다. 단리·복리·정기적금·기간수익률·듀레이션 등 계산 문제와 IBT 암산 팁을 담았고, 정답 번호는 ①~④ 각 10문항, 가장 긴 보기가 정답인 4지선다는 8/32(25%)이다. `tools/pickle_r3.json` → `tools/make_pickle.py`로 `data/pickle.js`를 재생성하며, 서비스워커 캐시는 `var-ins-quiz-v9`다.
 - **AI 변형 더 풀기(v1.7)**: 즉시 채점에서 채점·해설이 뜨 뒤 하단에 `✨ AI 변형` 버튼이 생긴다(`[이전] [AI 변형] [다음 문항]`). 누르면 지금 본문(이미 AI 변형이면 그 개념)을 Gemini로 변형해 **바로 다음 자리에 끼워 넣고 이동** — 진행 표시는 `N / M+1`로 이어지고, 원래 다음 문항은 그 뒤로 밀린다. 마지막 문항에서 누르면 끝에 덧붙는다. 생성 중에는 스피너(`AI가 같은 유형의 변형 문제를 만드는 중이에요`), 키가 없으면 키 설정 시트로 안내해 저장하면 누르던 변형을 이어서 만들고, 429·실패는 토스트로 알리고 풀던 자리에 둔다(보기 섞기 폴백 없음). 변형 오답은 `p.aiBank`에 들어가 오답노트·오답 복습으로 이어진다.
@@ -36,6 +40,7 @@ data/bird.js       요약본 7장 + 80문항 (생성물 — tools/build_bird.py,
 data/hack.js       요약본 8장 + 160문항 (생성물 — tools/build_hark.py, 원본 tools/hark_q.json + hark_summary.json)
 data/cue.js        요약본 6장 + 160문항 (생성물 — tools/build_cue.py, 원본 tools/cue_q.json + cue_summary.json)
 data/README.md      자료 넣는 형식
+pdfs/{id}/*.pdf     탭별 PDF 자료 25개 (피클 3은 생성물, 나머지는 수호님 원본 그대로)
 sw.js, manifest.json, icon-192/512.png
 tools/make_pickle.py   1·2회차 cert_pwa/build/vb.json + tools/pickle_r3.json → data/pickle.js
 tools/pickle_r3.json   피클 3회차 40문항 원본(직접 작성)
@@ -48,6 +53,8 @@ tools/parse_momo_pdf.py  모모 모의고사 PDF → tools/momo_q.json (장 태�
 tools/build_momo.py    모모 원본 JSON → data/momo.js
 tools/check_momo.py    모모 데이터 전수 점검(문항·정답·해설·요약 구조)
 tools/test_v19.py      v1.9 버드·모모·피클 회귀 통합 검증(Playwright)
+tools/make_pickle_pdfs.py  피클 요약·문제·해설 → pdfs/pickle/*.pdf 3종 (ReportLab, Noto Sans KR)
+tools/test_v20.py      v2.0 PDF 다운로드 영역·실제 다운로드·6탭 회귀 통합 검증(Playwright)
 tools/build_buyi.py    (구) 부이 — v1.9에서 부이 자료 제거, 참고용 레거시
 tools/check_buyi.py    부이 데이터 전수 점검(문항·보기·정답·해설·요약 구조)
 tools/parse_click_pdf.py  클릭 문제 PDF 4종 → tools/click_q.json (정답표·해설·보기 3중 대조)
@@ -74,6 +81,8 @@ python3 tools/parse_momo_pdf.py  # 모모 모의고사 PDF → tools/momo_q.json
 python3 tools/build_momo.py      # 모모 원본 JSON → data/momo.js
 python3 tools/check_momo.py      # 모모 데이터 전수 점검
 python3 tools/test_v19.py        # 버드·모모·피클 회귀 통합 검증(Playwright)
+python3 tools/make_pickle_pdfs.py # 피클 요약·문제·정답해설 → pdfs/pickle/*.pdf
+python3 tools/test_v20.py        # PDF 다운로드 6탭·실제 다운로드 검증(Playwright)
 python3 tools/parse_click_pdf.py # 클릭 문제 PDF → tools/click_q.json
 python3 tools/build_click.py     # 클릭 원본 JSON → data/click.js
 python3 tools/check_click.py     # 클릭 데이터 전수 점검

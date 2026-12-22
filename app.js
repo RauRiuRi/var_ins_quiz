@@ -16,8 +16,49 @@
     '제4장': '제4장 공시·예금자보호', '직업윤리': '직업윤리'
   };
   var ORDER = ['제1장', '제2장', '제3장', '제4장', '직업윤리'];
-  var VERSION_TAG = 'v1.9';   /* v1.9: 부이→모모, 뮤즈→버드 탭 개편(요약+기출 1·2회 80문항, 파트별 UI 숨김) */
+  var VERSION_TAG = 'v2.0';   /* v2.0: AI 탭 하단 'PDF 자료 다운로드' 추가 (pdfs/{id}/ · 서비스워커 precache 제외) */
   var STATE_V = 2;   /* v2: 문제집·해설집 기본 세트를 '전체'에서 첫 세트로 변경 */
+
+  /* AI 탭별 PDF 자료 — 저장소 pdfs/{id}/ 의 실제 파일. 서비스워커가 미리 받아 두지 않는다. */
+  var PDFS = {
+    pickle: [
+      { href: 'pdfs/pickle/pickle_summary.pdf', file: '피클_변액보험_핵심요약.pdf', title: '핵심 요약본', sub: '숫자 총정리 · 제1~4장 · 직업윤리 (6개 장 27개 카드)', pages: 9, size: '113 KB' },
+      { href: 'pdfs/pickle/pickle_questions_r1-3.pdf', file: '피클_변액보험_기출_1-3회차_문제지.pdf', title: '기출 1·2·3회차 문제지', sub: '120문항 (회차당 40문항 · O/X 24 + 4지선다 96) · 정답 미표시', pages: 17, size: '114 KB' },
+      { href: 'pdfs/pickle/pickle_answers_r1-3.pdf', file: '피클_변액보험_기출_1-3회차_정답해설지.pdf', title: '기출 1·2·3회차 정답·해설지', sub: '빠른 정답표 3회차 + 120문항 해설', pages: 14, size: '149 KB' }
+    ],
+    momo: [
+      { href: 'pdfs/momo/momo_summary.pdf', file: '모모_변액보험판매관리사_요약집.pdf', title: '변액보험판매관리사 요약집', sub: '요약집 1종 (7쪽) · 4개 장 핵심 정리', pages: 7, size: '147 KB' },
+      { href: 'pdfs/momo/momo_mock_2rounds.pdf', file: '모모_변액보험_모의고사_2회.pdf', title: '변액보험 모의고사 2회', sub: '1·2회 각 40문항 = 80문항 + 정답·해설', pages: 17, size: '206 KB' }
+    ],
+    click: [
+      { href: 'pdfs/click/click_summary_14day.pdf', file: '클릭_변액보험_14일_합격_학습자료.pdf', title: '14일 합격 학습자료 (요약집)', sub: '9쪽 · 14일 학습표 · 제1~4장 · 자체 연습 50문항', pages: 9, size: '319 KB' },
+      { href: 'pdfs/click/click_mock_2_questions.pdf', file: '클릭_변액보험_실전모의고사_2회분_문제지.pdf', title: '실전 모의고사 2회분 문제지', sub: '1·2회 각 40문항 = 80문항', pages: 18, size: '492 KB' },
+      { href: 'pdfs/click/click_mock_2_answers.pdf', file: '클릭_변액보험_실전모의고사_2회분_정답과해설.pdf', title: '실전 모의고사 2회분 정답과 해설', sub: '80문항 정답표 + 문항별 해설', pages: 8, size: '228 KB' },
+      { href: 'pdfs/click/click_chapter_8_questions.pdf', file: '클릭_변액보험_장별_모의고사_8회분_문제지.pdf', title: '장별 모의고사 8회분 문제지', sub: '4개 장 × 2회 = 120문항 (회차당 15문항)', pages: 17, size: '440 KB' },
+      { href: 'pdfs/click/click_chapter_8_answers.pdf', file: '클릭_변액보험_장별_모의고사_8회분_정답해설지.pdf', title: '장별 모의고사 8회분 정답·해설지', sub: '120문항 정답·해설', pages: 9, size: '272 KB' }
+    ],
+    bird: [
+      { href: 'pdfs/bird/bird_summary_practice_2.pdf', file: '버드_변액보험_시험핵심요약과_실전연습2회.pdf', title: '시험 핵심 요약 + 실전연습 2회', sub: '21쪽 · 핵심 요약 + 1·2회 80문항 정답·해설', pages: 21, size: '138 KB' }
+    ],
+    hack: [
+      { href: 'pdfs/hack/hark_13day_plan.pdf', file: '하크_변액보험_13일_합격플랜.pdf', title: '13일 합격 플랜', sub: '4쪽 · 일자별 학습 스케줄 + 4개 장 암기 요약', pages: 4, size: '146 KB' },
+      { href: 'pdfs/hack/hark_mock_1-2_questions.pdf', file: '하크_변액보험_모의고사_1-2회_문제지.pdf', title: '모의고사 1·2회 문제지', sub: '각 40문항 = 80문항', pages: 8, size: '115 KB' },
+      { href: 'pdfs/hack/hark_mock_1-2_answers.pdf', file: '하크_변액보험_모의고사_1-2회_해설.pdf', title: '모의고사 1·2회 정답·해설', sub: '80문항 정답·해설', pages: 6, size: '115 KB' },
+      { href: 'pdfs/hack/hark_subject_2_questions.pdf', file: '하크_변액보험_과목별문제_2회_문제지.pdf', title: '과목별 문제 2회 문제지', sub: '1~4장 × 1·2회 = 80문항 (회차당 10문항)', pages: 8, size: '118 KB' },
+      { href: 'pdfs/hack/hark_subject_2_answers.pdf', file: '하크_변액보험_과목별문제_2회_해설.pdf', title: '과목별 문제 2회 정답·해설', sub: '80문항 정답·해설', pages: 6, size: '123 KB' }
+    ],
+    cue: [
+      { href: 'pdfs/cue/cue_13day_plan.pdf', file: 'Cue_변액보험_13일_합격_준비_계획.pdf', title: '13일 합격 준비 계획', sub: '5쪽 · Day 1~13 스케줄 + 핵심 요약 + 셀프 테스트', pages: 5, size: '350 KB' },
+      { href: 'pdfs/cue/cue_mock_1_questions.pdf', file: 'Cue_변액보험_모의고사_1회_문제지.pdf', title: '모의고사 1회 문제지', sub: '40문항 · 4지선다', pages: 7, size: '579 KB' },
+      { href: 'pdfs/cue/cue_mock_2_questions.pdf', file: 'Cue_변액보험_모의고사_2회_문제지.pdf', title: '모의고사 2회 문제지', sub: '40문항 · 4지선다', pages: 7, size: '594 KB' },
+      { href: 'pdfs/cue/cue_mock_answers.pdf', file: 'Cue_변액보험_모의고사_정답·해설.pdf', title: '모의고사 정답·해설 (1·2회)', sub: '80문항 정답·해설', pages: 6, size: '208 KB' },
+      { href: 'pdfs/cue/cue_ch1_questions_2.pdf', file: 'Cue_변액보험_제1장_금융시장·금융상품_문제_2회분.pdf', title: '제1장 금융시장·금융상품 문제 2회분', sub: '1·2회 각 10문항 = 20문항', pages: 4, size: '563 KB' },
+      { href: 'pdfs/cue/cue_ch2_questions_2.pdf', file: 'Cue_변액보험_제2장_생명보험_기초·상품·세금_문제_2회분.pdf', title: '제2장 생명보험 기초·상품·세금 문제 2회분', sub: '1·2회 각 10문항 = 20문항', pages: 4, size: '563 KB' },
+      { href: 'pdfs/cue/cue_ch3_questions_2.pdf', file: 'Cue_변액보험_제3장_변액보험_상품·자산운용·약관_문제_2회분.pdf', title: '제3장 변액보험 상품·자산운용·약관 문제 2회분', sub: '1·2회 각 10문항 = 20문항', pages: 4, size: '565 KB' },
+      { href: 'pdfs/cue/cue_ch4_questions_2.pdf', file: 'Cue_변액보험_제4장_공시·판매_준수사항·예금자보호_문제_2회분.pdf', title: '제4장 공시·판매 준수사항·예금자보호 문제 2회분', sub: '1·2회 각 10문항 = 20문항', pages: 4, size: '549 KB' },
+      { href: 'pdfs/cue/cue_chapter_answers.pdf', file: 'Cue_변액보험_과목별_정답·해설_모음.pdf', title: '과목별 정답·해설 모음 (제1~4장)', sub: '80문항 정답·해설', pages: 9, size: '255 KB' }
+    ]
+  };
 
   /* ---------------------------------------------------------------- 도구 */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -50,7 +91,8 @@
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
     arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
     play: '<path d="M8 5l11 7-11 7z"/>',
-    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>'
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14 9l2 2"/>',
+    download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>'
   };
   function icon(n, s) {
     s = s || 18;
@@ -270,6 +312,29 @@
         icon(it.ic, 15) + it.label + (it.n ? '<span class="n">' + it.n + '</span>' : '') + '</button>';
     }).join('') + '</div>';
   }
+  function downloadsHtml(aid) {
+    var list = PDFS[aid] || [];
+    if (!list.length) return '';
+    var a = A(aid);
+    var items = list.map(function (f) {
+      var meta = (f.pages ? f.pages + '쪽 · ' : '') + (f.size || '');
+      return '<li class="dl-item">' +
+        '<span class="dl-file" style="--ac:' + a.a1 + '">' + icon('note', 18) + '</span>' +
+        '<div class="dl-meta">' +
+        '<b>' + esc(f.title) + '</b>' +
+        '<span>' + esc(f.sub || '') + '</span>' +
+        '<em>' + esc(f.file) + (meta ? ' · ' + esc(meta) : '') + '</em>' +
+        '</div>' +
+        '<a class="dl-btn" href="' + esc(f.href) + '" download="' + esc(f.file) + '" type="application/pdf" ' +
+        'aria-label="' + esc(f.file) + ' 다운로드">' + icon('download', 15) + '<span>다운로드</span></a>' +
+        '</li>';
+    }).join('');
+    return '<section class="dl" id="pdfDownloads" aria-labelledby="pdfDlTitle">' +
+      '<div class="dl-hd"><span class="dl-hd-ic" style="--ac:' + a.a1 + '">' + icon('download', 19) + '</span>' +
+      '<div class="grow"><h3 id="pdfDlTitle">PDF 자료 다운로드</h3>' +
+      '<p>' + esc(a.name) + ' 탭 자료 ' + list.length + '개 · 파일을 내려받아 오프라인에서도 볼 수 있어요.</p></div></div>' +
+      '<ul class="dl-list">' + items + '</ul></section>';
+  }
   function footerHtml() {
     return '<p class="foot">기록·오답노트는 이 기기에만 저장돼요.<br>변액보험 판매관리사 대비 학습 앱 · ' + VERSION_TAG + '</p>';
   }
@@ -282,7 +347,7 @@
     else if (sub === 'questions') body = viewQuestions(aid);
     else body = viewExplain(aid);
     return '<div class="hdr">' + headerHtml(aid) + tabsHtml(aid) + '</div>' +
-      subtabsHtml(aid, sub) + body + footerHtml();
+      subtabsHtml(aid, sub) + body + downloadsHtml(aid) + footerHtml();
   }
 
   /* ---------------------------------------------------------------- 요약본 */

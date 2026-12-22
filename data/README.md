@@ -78,4 +78,10 @@ summary: [
 
 ## 배포 후
 
-`sw.js`의 `CACHE` 이름(`var-ins-quiz-v10`)을 올려야 폰 홈 화면 앱이 새 데이터를 받습니다.
+`sw.js`의 `CACHE` 이름(`var-ins-quiz-v11`)을 올려야 폰 홈 화면 앱이 새 데이터를 받습니다.
+
+## PDF 자료 다운로드
+
+각 탭 하단의 `PDF 자료 다운로드` 카드는 `app.js`의 `PDFS` 표(탭 id 별 `href`·`file`·`title`·`sub`·`pages`·`size`)를 읽어 그립니다.
+PDF 파일은 `pdfs/{탭 id}/`에 ASCII 파일명으로 두고, 새 PDF를 추가할 때는 `PDFS`에 항목을 늘린 뒤 `sw.js` `CACHE`를 올립니다.
+PDF는 서비스워커 precache(`ASSETS`)에 넣지 않습니다(용량이 커 첫 로딩을 느리게 함).

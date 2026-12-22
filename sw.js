@@ -1,7 +1,8 @@
 /* 변액보험 학습 PWA — Service Worker
    앱 셸·데이터를 캐시해 오프라인에서도 열린다.
-   데이터를 고칠 때는 아래 CACHE 이름의 버전을 올려야 폰에서 새 파일을 받는다. */
-const CACHE = 'var-ins-quiz-v10';
+   데이터를 고칠 때는 아래 CACHE 이름의 버전을 올려야 폰에서 새 파일을 받는다.
+   pdfs/ 아래 PDF 자료는 용량이 커서 precache(ASSETS)에 넣지 않고 요청 때마다 네트워크에서 받는다. */
+const CACHE = 'var-ins-quiz-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -47,6 +48,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;      // Gemini 등 외부 요청은 그대로 통과
   if (url.pathname.endsWith('/sw.js')) return;
+
+  /* PDF 자료는 precache·온디맨드 캐시 없이 네트워크 우선으로 바로 받는다(용량 큰 파일 보관 최소화). */
+  if (url.pathname.indexOf('/pdfs/') !== -1) {
+    event.respondWith(fetch(req).catch(() => caches.match(req)));
+    return;
+  }
 
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
